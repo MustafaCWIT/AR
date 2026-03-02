@@ -558,6 +558,7 @@ export default function ARJSExperience({
         const { group, faceMat, backMat } = buildPortal(dim);
         const basePos = [Math.sin(a) * depth, yOffsets[i], -Math.cos(a) * depth];
         group.position.set(...basePos);
+        group.rotation.y = -a;
         group.scale.setScalar(portalScale);
         scene.add(group);
         return { group, faceMat, backMat, basePos, index: i };
