@@ -19,8 +19,7 @@ export default function CaptureRing({ progress, color, isActive }) {
       }}
     >
       <motion.svg
-        width="140"
-        height="140"
+        style={{ width: 'clamp(100px, 35vmin, 160px)', height: 'clamp(100px, 35vmin, 160px)' }}
         viewBox="0 0 140 140"
         initial={{ scale: 0.8, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
@@ -72,7 +71,7 @@ export default function CaptureRing({ progress, color, isActive }) {
         style={{
           textAlign: 'center',
           marginTop: '0.5rem',
-          fontSize: '0.75rem',
+          fontSize: 'clamp(0.6rem, 2vmin, 0.8rem)',
           fontWeight: 600,
           color: color,
           letterSpacing: '0.1em',
