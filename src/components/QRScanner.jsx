@@ -27,9 +27,11 @@ export default function QRScanner({ onScanned }) {
   const detectedRef = useRef(false);
 
   const [isScanning, setIsScanning] = useState(false);
+  const [isInitializing, setIsInitializing] = useState(true);
   const [detected, setDetected] = useState(false);
   const [error, setError] = useState(null);
   const [invalidScanned, setInvalidScanned] = useState(null);
+  const [needsTap, setNeedsTap] = useState(true);
 
   // Full stop — cancels RAF AND releases the camera stream (used on unmount / retry)
   const stopScan = useCallback(() => {
@@ -84,18 +86,22 @@ export default function QRScanner({ onScanned }) {
     setDetected(false);
     setInvalidScanned(null);
     setError(null);
+    setIsInitializing(true);
 
     let stream;
     try {
+      // Low resolution is intentional — jsQR decodes fine at 640×480, and smaller
+      // constraints mean faster camera negotiation on mobile (saves ~1-2 seconds).
       stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: { ideal: 'environment' },
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
+          width: { ideal: 640 },
+          height: { ideal: 480 },
         },
         audio: false,
       });
     } catch (err) {
+      setIsInitializing(false);
       if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
         setError('Camera permission denied. Tap the lock/camera icon in your browser address bar to allow access, then reload.');
       } else if (err.name === 'NotFoundError') {
@@ -114,9 +120,15 @@ export default function QRScanner({ onScanned }) {
     const video = videoRef.current;
     if (!video) { stream.getTracks().forEach((t) => t.stop()); return; }
     video.srcObject = stream;
-    video.setAttribute('playsinline', true);
-    await video.play();
+    // autoPlay + muted + playsInline covers iOS/Android autoplay policies.
+    // Still call play() explicitly for browsers that need it, but don't crash if it rejects.
+    try {
+      await video.play();
+    } catch {
+      // Most browsers will autoplay because of the attribute; a rejection here is non-fatal.
+    }
 
+    setIsInitializing(false);
     setIsScanning(true);
 
     scanFrame((decodedText) => {
@@ -142,25 +154,66 @@ export default function QRScanner({ onScanned }) {
     });
   }, [scanFrame, stopScan, stopRaf, onScanned]);
 
+  const handleLaunch = useCallback(async () => {
+    setNeedsTap(false);
+    if (typeof DeviceOrientationEvent !== 'undefined' &&
+        typeof DeviceOrientationEvent.requestPermission === 'function') {
+      try { await DeviceOrientationEvent.requestPermission(); } catch { /* ignore */ }
+    }
+    startScanner().catch((err) => {
+      setError(`Camera error: ${err?.message || err?.name || 'Unknown error'}`);
+    });
+  }, [startScanner]);
+
   useEffect(() => {
-    const timer = setTimeout(startScanner, 100);
-    return () => {
-      clearTimeout(timer);
-      stopScan();
-    };
+    return () => { stopScan(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const bracketColor = detected ? '#00ff88' : invalidScanned ? '#ff4b4b' : '#7b68ee';
 
+  if (needsTap) {
+    return (
+      <div style={{ position: 'fixed', inset: 0, background: '#000', zIndex: 10,
+        display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+        gap: '1.5rem', padding: '2rem' }}>
+        <motion.div style={{ fontSize: 'clamp(0.6rem, 2vmin, 0.75rem)', letterSpacing: '0.3em',
+          textTransform: 'uppercase', color: '#7b68ee', fontWeight: 600 }}
+          animate={{ opacity: [0.5, 1, 0.5] }} transition={{ duration: 2, repeat: Infinity }}>
+          M&amp;M&apos;s Multiverse
+        </motion.div>
+        <div style={{ fontSize: 'clamp(1.1rem, 4vmin, 1.4rem)', fontWeight: 700, color: '#fff',
+          textAlign: 'center' }}>
+          Ready to Enter the Portal?
+        </div>
+        <div style={{ fontSize: 'clamp(0.75rem, 2.5vmin, 0.9rem)', color: 'rgba(255,255,255,0.5)',
+          textAlign: 'center', maxWidth: '280px' }}>
+          Tap below to open camera and scan the M&amp;M&apos;s QR code
+        </div>
+        <motion.button onClick={handleLaunch}
+          style={{ marginTop: '0.5rem', padding: '0.9rem 2.5rem', fontSize: 'clamp(0.9rem, 3vmin, 1.05rem)',
+            fontWeight: 700, color: '#fff', background: 'rgba(123,104,238,0.3)',
+            border: '1px solid rgba(123,104,238,0.6)', borderRadius: '30px', cursor: 'pointer' }}
+          whileTap={{ scale: 0.95 }}
+          whileHover={{ background: 'rgba(123,104,238,0.45)' }}>
+          Start Scanning
+        </motion.button>
+      </div>
+    );
+  }
+
   return (
     <div style={{ position: 'fixed', inset: 0, background: '#000', zIndex: 10, overflow: 'hidden' }}>
 
-      {/* Hidden video + canvas — jsQR reads from the canvas */}
+      {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
       <video
         ref={videoRef}
+        autoPlay
         muted
         playsInline
-        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', zIndex: 1 }}
+        controls={false}
+        disablePictureInPicture
+        disableRemotePlayback
+        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', zIndex: 1, pointerEvents: 'none' }}
       />
       <canvas ref={canvasRef} style={{ display: 'none' }} />
 
@@ -300,6 +353,30 @@ export default function QRScanner({ onScanned }) {
                 Point your camera at the M&amp;M&apos;s QR code to unlock hidden dimensions
               </div>
 
+              {/* Camera initializing spinner */}
+              {isInitializing && !error && (
+                <motion.div
+                  style={{
+                    display: 'inline-flex', alignItems: 'center', gap: '0.5rem',
+                    marginTop: '1rem', padding: '0.4rem 1rem',
+                    background: 'rgba(255,255,255,0.06)', borderRadius: '20px',
+                    border: '1px solid rgba(255,255,255,0.12)',
+                    fontSize: '0.75rem', color: 'rgba(255,255,255,0.45)',
+                  }}
+                  animate={{ opacity: [0.4, 0.8, 0.4] }}
+                  transition={{ duration: 1.2, repeat: Infinity }}
+                >
+                  {/* Spinning dots */}
+                  <svg width="14" height="14" viewBox="0 0 14 14">
+                    <motion.circle cx="7" cy="7" r="5" fill="none" stroke="rgba(255,255,255,0.4)"
+                      strokeWidth="1.5" strokeDasharray="20" strokeLinecap="round"
+                      animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
+                      style={{ transformOrigin: '7px 7px' }} />
+                  </svg>
+                  Starting camera...
+                </motion.div>
+              )}
+
               {isScanning && (
                 <motion.div
                   style={{
@@ -323,29 +400,6 @@ export default function QRScanner({ onScanned }) {
                 </div>
               )}
 
-              {/* Dev skip button */}
-              <motion.button
-                onClick={() => {
-                  const liveStream = streamRef.current;
-                  stopRaf();
-                  streamRef.current = null;
-                  detectedRef.current = true;
-                  setDetected(true);
-                  setTimeout(() => onScanned('MM-MULTIVERSE-2026', liveStream), 800);
-                }}
-                style={{
-                  display: 'block', margin: '2rem auto 0', padding: '0.5rem 1.2rem',
-                  fontSize: '0.7rem', color: 'rgba(255,255,255,0.3)',
-                  background: 'transparent', border: '1px solid rgba(255,255,255,0.1)',
-                  borderRadius: '20px', cursor: 'pointer', pointerEvents: 'auto',
-                }}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 3 }}
-                whileTap={{ scale: 0.95 }}
-              >
-                Skip — Enter without QR
-              </motion.button>
             </motion.div>
           )}
 

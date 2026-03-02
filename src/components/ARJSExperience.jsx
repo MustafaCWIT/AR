@@ -33,25 +33,31 @@ function makePortalMat(dim) {
         return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
       void main(){
         vec2 c=vUv-0.5; float dist=length(c),angle=atan(c.y,c.x);
-        float ring=exp(-pow((dist-0.44)/0.045,2.0));
-        float corona=exp(-pow(max(dist-0.44,0.0)/0.14,1.4))*step(0.43,dist);
-        float inner=exp(-pow(max(0.39-dist,0.0)/0.12,1.6))*smoothstep(0.0,0.18,dist);
-        float voidM=smoothstep(0.0,0.22,dist);
-        float n1=noise(c*5.0+uTime*0.35);
-        float sp1=sin(angle*4.0+uTime*2.8-dist*22.0)*0.5+0.5;
-        float sp2=cos(angle*6.0-uTime*2.0+dist*17.0)*0.5+0.5;
-        float vortex=(sp1*0.5+sp2*0.3+n1*0.2)*smoothstep(0.40,0.0,dist);
-        float arc1=pow(sin(angle*9.0+uTime*6.0)*0.5+0.5,4.0);
-        float arc2=pow(sin(angle*14.0-uTime*8.5)*0.5+0.5,5.0);
-        float arcs=(arc1*0.7+arc2*0.5)*ring;
-        // Aligned: blend toward green
+        float ring1=exp(-pow((dist-0.42)/0.035,2.0));
+        float ring2=exp(-pow((dist-0.35)/0.022,2.0))*0.65;
+        float ring3=exp(-pow((dist-0.46)/0.018,2.0))*0.5;
+        float ring4=exp(-pow((dist-0.29)/0.015,2.0))*0.3;
+        float rings=ring1+ring2+ring3+ring4;
+        float corona=exp(-pow(max(dist-0.42,0.0)/0.14,1.2))*step(0.40,dist);
+        float inner=exp(-pow(max(0.30-dist,0.0)/0.12,1.5))*smoothstep(0.0,0.14,dist);
+        float voidM=smoothstep(0.0,0.16,dist);
+        float n1=noise(c*6.0+uTime*0.4);
+        float sp1=sin(angle*5.0+uTime*3.2-dist*28.0)*0.5+0.5;
+        float sp2=cos(angle*7.0-uTime*2.5+dist*20.0)*0.5+0.5;
+        float vortex=(sp1*0.5+sp2*0.3+n1*0.2)*smoothstep(0.36,0.0,dist);
+        float arc1=pow(sin(angle*10.0+uTime*7.0)*0.5+0.5,3.0);
+        float arc2=pow(sin(angle*15.0-uTime*9.5)*0.5+0.5,4.0);
+        float arc3=pow(cos(angle*7.0+uTime*5.0)*0.5+0.5,3.5);
+        float arcs=(arc1*0.8+arc2*0.6+arc3*0.5)*rings;
         vec3 alignedColor=vec3(0.0,1.0,0.53);
         vec3 col1=mix(uColor1,alignedColor,uAligned*0.6);
-        vec3 col=mix(col1,uColor2,0.25)*(3.0+arcs*3.5)*ring*uIntensity;
-        col+=col1*1.4*corona*0.7*uIntensity;
-        col+=mix(uColor2*0.6,uColor3*0.5,sp1)*inner*0.45;
-        col+=mix(uColor2*0.15,uColor3*0.1,noise(c*9.0))*vortex*voidM*0.6;
-        float alpha=ring*0.95*uIntensity+corona*0.55+inner*0.3+vortex*voidM*0.45;
+        vec3 col=mix(col1,uColor2,0.2)*(4.5+arcs*4.5)*rings*uIntensity;
+        col+=col1*2.2*corona*uIntensity;
+        col+=mix(uColor2*0.7,uColor3*0.6,sp1)*inner*0.55;
+        col+=mix(uColor2*0.2,uColor3*0.15,noise(c*10.0))*vortex*voidM*0.7;
+        float sparkle=pow(noise(vec2(angle*25.0,dist*35.0+uTime*2.5)),8.0)*rings*4.0;
+        col+=vec3(1.0,0.95,0.9)*sparkle;
+        float alpha=rings*0.97*uIntensity+corona*0.65+inner*0.4+vortex*voidM*0.5+sparkle*0.3;
         gl_FragColor=vec4(col,clamp(alpha,0.0,1.0));
       }`,
   });
@@ -66,8 +72,9 @@ function makeBackdropMat(dim) {
     fragmentShader: `uniform vec3 uColor; uniform float uTime; varying vec2 vUv;
       void main(){
         float d=length(vUv-0.5)*2.0;
-        float g=pow(smoothstep(1.0,0.3,d),2.0)*0.35*(0.8+0.2*sin(uTime*1.5));
-        gl_FragColor=vec4(uColor*1.5,g);
+        float g=pow(smoothstep(1.0,0.25,d),1.8)*0.4*(0.85+0.15*sin(uTime*1.5));
+        float pulse=0.06*sin(uTime*2.5)*smoothstep(0.5,0.3,d);
+        gl_FragColor=vec4(uColor*1.8,(g+pulse));
       }`,
   });
 }
@@ -81,24 +88,44 @@ function buildPortal(dim) {
   const glow    = new THREE.Color(dim.portalGlow);
 
   const back = new THREE.Mesh(new THREE.CircleGeometry(1.1, 64), backMat);
-  back.position.z = -0.01;
+  back.position.z = -0.02;
   group.add(back);
   group.add(new THREE.Mesh(new THREE.CircleGeometry(0.52, 128), faceMat));
-  group.add(new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.032, 24, 120),
-    new THREE.MeshBasicMaterial({ color: glow, transparent: true, opacity: 0.95 })));
-  group.add(new THREE.Mesh(new THREE.TorusGeometry(0.51, 0.010, 12, 80),
-    new THREE.MeshBasicMaterial({ color: glow, transparent: true, opacity: 0.45 })));
 
-  const n = 50, pos = new Float32Array(n * 3);
+  [
+    { r: 0.40, tube: 0.010, op: 0.5 },
+    { r: 0.46, tube: 0.022, op: 0.95 },
+    { r: 0.51, tube: 0.012, op: 0.7 },
+    { r: 0.55, tube: 0.007, op: 0.45 },
+  ].forEach(({ r, tube, op }) => {
+    group.add(new THREE.Mesh(new THREE.TorusGeometry(r, tube, 24, 120),
+      new THREE.MeshBasicMaterial({ color: glow, transparent: true, opacity: op })));
+  });
+
+  group.add(new THREE.Mesh(new THREE.TorusGeometry(0.60, 0.025, 16, 80),
+    new THREE.MeshBasicMaterial({ color: glow, transparent: true, opacity: 0.15 })));
+
+  const n = 80, pos = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2, r = 0.46 + (Math.random() - 0.5) * 0.1;
+    const a = (i / n) * Math.PI * 2, r = 0.38 + Math.random() * 0.25;
     pos[i*3]=Math.cos(a)*r; pos[i*3+1]=Math.sin(a)*r; pos[i*3+2]=(Math.random()-0.5)*0.1;
   }
   const sg = new THREE.BufferGeometry();
   sg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   group.add(new THREE.Points(sg,
-    new THREE.PointsMaterial({ color: glow, size: 0.014, transparent: true,
+    new THREE.PointsMaterial({ color: glow, size: 0.018, transparent: true,
       opacity: 0.9, sizeAttenuation: true, depthWrite: false })));
+
+  const fn = 30, fp = new Float32Array(fn * 3);
+  for (let i = 0; i < fn; i++) {
+    const a = Math.random() * Math.PI * 2, r = 0.55 + Math.random() * 0.25;
+    fp[i*3]=Math.cos(a)*r; fp[i*3+1]=Math.sin(a)*r; fp[i*3+2]=(Math.random()-0.5)*0.15;
+  }
+  const fg = new THREE.BufferGeometry();
+  fg.setAttribute('position', new THREE.BufferAttribute(fp, 3));
+  group.add(new THREE.Points(fg,
+    new THREE.PointsMaterial({ color: 0xffffff, size: 0.012, transparent: true,
+      opacity: 0.6, sizeAttenuation: true, depthWrite: false })));
 
   return { group, faceMat, backMat };
 }
@@ -109,25 +136,28 @@ function buildOrb(color) {
   const group   = new THREE.Group();
   const col     = new THREE.Color(color);
   const coreMat = new THREE.MeshStandardMaterial({
-    color: col, emissive: col, emissiveIntensity: 1.2,
-    transparent: true, opacity: 0.9,
+    color: col, emissive: col, emissiveIntensity: 1.6,
+    transparent: true, opacity: 0.95,
   });
-  group.add(new THREE.Mesh(new THREE.SphereGeometry(0.15, 32, 32), coreMat));
-  group.add(new THREE.Mesh(new THREE.SphereGeometry(0.07, 16, 16),
-    new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0.7 })));
-  const glowMesh = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 16),
-    new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.12, side: THREE.BackSide }));
+  group.add(new THREE.Mesh(new THREE.SphereGeometry(0.22, 32, 32), coreMat));
+  group.add(new THREE.Mesh(new THREE.SphereGeometry(0.10, 16, 16),
+    new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0.8 })));
+  const glowMesh = new THREE.Mesh(new THREE.SphereGeometry(0.35, 16, 16),
+    new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.18, side: THREE.BackSide }));
   group.add(glowMesh);
 
-  const pn = 30, pp = new Float32Array(pn * 3);
+  group.add(new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.008, 12, 48),
+    new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.4 })));
+
+  const pn = 50, pp = new Float32Array(pn * 3);
   for (let i = 0; i < pn; i++) {
-    const th = Math.random()*Math.PI*2, ph = Math.random()*Math.PI, r = 0.3+Math.random()*0.2;
+    const th = Math.random()*Math.PI*2, ph = Math.random()*Math.PI, r = 0.35+Math.random()*0.25;
     pp[i*3]=r*Math.sin(ph)*Math.cos(th); pp[i*3+1]=r*Math.sin(ph)*Math.sin(th); pp[i*3+2]=r*Math.cos(ph);
   }
   const pg = new THREE.BufferGeometry();
   pg.setAttribute('position', new THREE.BufferAttribute(pp, 3));
   group.add(new THREE.Points(pg,
-    new THREE.PointsMaterial({ color: col, size: 0.02, transparent: true, opacity: 0.6, sizeAttenuation: true })));
+    new THREE.PointsMaterial({ color: col, size: 0.025, transparent: true, opacity: 0.7, sizeAttenuation: true })));
 
   return { group, coreMat, glowMesh };
 }
@@ -151,7 +181,11 @@ export default function ARJSExperience({
 
   // RAF + detection refs
   const rafRef               = useRef(null);
-  const orientRef            = useRef({ x: 0, y: 0 });
+  const gyroTargetRef        = useRef({ x: 0, y: 0 }); // camera target from device orientation
+  const gyroActiveRef        = useRef(false);           // true once first orientation event fires
+  const alphaBaseRef         = useRef(null);            // baseline alpha for relative yaw
+  const touchDragRef         = useRef({ active: false, startX: 0, startY: 0, camY: 0, camX: 0 });
+  const camAccumRef          = useRef({ x: -0.25, y: 0 }); // touch-drag accumulated offset
   const alignTimersRef       = useRef({});
   const captureRef           = useRef({ id: null, start: null, rafId: null });
   const completionFiredRef   = useRef(false);
@@ -174,6 +208,9 @@ export default function ARJSExperience({
   useEffect(() => { onCaptureOrbRef.current = onCaptureOrb; }, [onCaptureOrb]);
   useEffect(() => { onCompleteDimensionRef.current = onCompleteDimension; }, [onCompleteDimension]);
 
+  // Ref used by the inline portal-rebuild helper (called from resize AND phase effect)
+  const buildPortalsRef = useRef(null);
+
   // React UI state
   const [targetedOrbId, setTargetedOrbId]       = useState(null);
   const [captureProgress, setCaptureProgress]   = useState(0);
@@ -188,13 +225,18 @@ export default function ARJSExperience({
     const video  = videoRef.current;
     const canvas = canvasRef.current;
 
-    // Camera feed
     let stream = null;
     navigator.mediaDevices.getUserMedia({
       video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
       audio: false,
-    }).then((s) => { stream = s; video.srcObject = s; video.play().catch(() => {}); })
-      .catch((e) => console.warn('Camera:', e));
+    }).then((s) => {
+      stream = s;
+      video.srcObject = s;
+      video.setAttribute('playsinline', '');
+      video.muted = true;
+      const tryPlay = () => video.play().catch(() => setTimeout(tryPlay, 100));
+      tryPlay();
+    }).catch((e) => console.warn('Camera:', e));
 
     // Three.js
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -210,28 +252,91 @@ export default function ARJSExperience({
     pLight.position.set(0, 3, -2);
     scene.add(pLight);
 
-    const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.01, 100);
+    // FOV is vertical in Three.js. Portrait (9:16) gives a narrow ~43° horizontal FOV at 70°
+    // vertical — portals at ±38° would be mostly off-screen. Use wider vertical FOV for portrait.
+    const getVerticalFov = () => window.innerHeight > window.innerWidth ? 90 : 72;
+    const camera = new THREE.PerspectiveCamera(getVerticalFov(), window.innerWidth / window.innerHeight, 0.01, 100);
     camera.position.set(0, 1.5, 0);
     scene.add(camera);
     cameraRef.current = camera;
 
-    // Device orientation
+    // ── Device orientation (gyroscope) ────────────────────────────────────
+    // alpha = compass yaw (0-360°) — changes as user ROTATES phone left/right in aisle
+    // beta  = pitch (-180 to 180°) — ~90° when phone is held upright in portrait
+    // gamma = roll  (-90 to 90°)   — tilt, not useful for look-around
+    const DEG = Math.PI / 180;
     const onOrient = (e) => {
-      if (e.gamma === null) return;
-      orientRef.current = {
-        x: Math.max(-1, Math.min(1, (e.gamma || 0) / 45)),
-        y: Math.max(-1, Math.min(1, ((e.beta || 0) - 45) / 45)),
-      };
+      if (e.alpha === null && e.beta === null && e.gamma === null) return;
+      gyroActiveRef.current = true;
+
+      // Horizontal: gamma = left/right tilt (-90° to 90°)
+      // Tilting phone left → gamma negative → camera looks left
+      if (e.gamma !== null) {
+        gyroTargetRef.current.y = -(e.gamma || 0) * DEG;
+      }
+
+      // Vertical: beta = front/back tilt, ~90° when held upright
+      if (e.beta !== null) {
+        const pitch = ((e.beta || 0) - 90) * DEG * 0.5;
+        gyroTargetRef.current.x = Math.max(-0.5, Math.min(0.3, pitch));
+      }
     };
     window.addEventListener('deviceorientation', onOrient);
 
-    // Resize
-    const onResize = () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
+    // ── Touch drag (primary camera control — works on all platforms) ───────
+    const DRAG_SENSITIVITY_H = 2.8; // horizontal radians per screen-width drag
+    const DRAG_SENSITIVITY_V = 1.2;
+    const VERT_MIN = -0.55, VERT_MAX = 0.15; // clamp vertical look
+
+    const onTouchStart = (e) => {
+      const t = e.touches[0];
+      touchDragRef.current = {
+        active: true,
+        startX: t.clientX,
+        startY: t.clientY,
+        camY: camAccumRef.current.y,
+        camX: camAccumRef.current.x,
+      };
     };
-    window.addEventListener('resize', onResize);
+    const onTouchMove = (e) => {
+      if (!touchDragRef.current.active || e.touches.length === 0) return;
+      const t = e.touches[0];
+      const dx = (t.clientX - touchDragRef.current.startX) / window.innerWidth;
+      const dy = (t.clientY - touchDragRef.current.startY) / window.innerHeight;
+      camAccumRef.current.y = touchDragRef.current.camY - dx * DRAG_SENSITIVITY_H;
+      camAccumRef.current.x = Math.max(VERT_MIN, Math.min(VERT_MAX,
+        touchDragRef.current.camX + dy * DRAG_SENSITIVITY_V));
+    };
+    const onTouchEnd = () => { touchDragRef.current.active = false; };
+
+    // Mouse drag fallback for desktop testing
+    const mouseRef = { active: false, startX: 0, startY: 0, camY: 0, camX: 0 };
+    const onMouseDown = (e) => {
+      mouseRef.active = true;
+      mouseRef.startX = e.clientX; mouseRef.startY = e.clientY;
+      mouseRef.camY = camAccumRef.current.y; mouseRef.camX = camAccumRef.current.x;
+    };
+    const onMouseMove = (e) => {
+      if (!mouseRef.active) return;
+      const dx = (e.clientX - mouseRef.startX) / window.innerWidth;
+      const dy = (e.clientY - mouseRef.startY) / window.innerHeight;
+      camAccumRef.current.y = mouseRef.camY - dx * DRAG_SENSITIVITY_H;
+      camAccumRef.current.x = Math.max(VERT_MIN, Math.min(VERT_MAX,
+        mouseRef.camX + dy * DRAG_SENSITIVITY_V));
+    };
+    const onMouseUp = () => { mouseRef.active = false; };
+
+    window.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchmove', onTouchMove, { passive: true });
+    window.addEventListener('touchend', onTouchEnd);
+    window.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+
+    // Track last known size — checked every frame so rotation is always caught
+    let lastW = window.innerWidth;
+    let lastH = window.innerHeight;
+    let lastPortrait = lastH > lastW;
 
     // RAF loop
     const startTime = Date.now();
@@ -239,10 +344,43 @@ export default function ARJSExperience({
       rafRef.current = requestAnimationFrame(animate);
       const t = (Date.now() - startTime) * 0.001;
 
-      // Rotate camera with gyro
+      // ── Detect orientation / resize change every frame (more reliable than events) ──
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      if (W !== lastW || H !== lastH) {
+        lastW = W; lastH = H;
+        const nowPortrait = H > W;
+        // Reset gyro baseline on orientation flip to prevent camera jump
+        if (nowPortrait !== lastPortrait) {
+          lastPortrait = nowPortrait;
+          alphaBaseRef.current = null;
+        }
+        camera.fov    = getVerticalFov();
+        camera.aspect = W / H;
+        camera.updateProjectionMatrix();
+        renderer.setSize(W, H);
+        if (buildPortalsRef.current) buildPortalsRef.current();
+      }
+
+      // Camera rotation:
+      //   Gyro available  → phone heading is primary; touch adds a persistent trim offset
+      //   No gyro         → touch drag is the only control
       camera.rotation.order = 'YXZ';
-      camera.rotation.y = THREE.MathUtils.lerp(camera.rotation.y, -orientRef.current.x * Math.PI * 0.5, 0.06);
-      camera.rotation.x = THREE.MathUtils.lerp(camera.rotation.x, -orientRef.current.y * Math.PI * 0.25, 0.06);
+      if (gyroActiveRef.current) {
+        camera.rotation.y = THREE.MathUtils.lerp(
+          camera.rotation.y,
+          gyroTargetRef.current.y + camAccumRef.current.y * 0.25,
+          0.06,
+        );
+        camera.rotation.x = THREE.MathUtils.lerp(
+          camera.rotation.x,
+          gyroTargetRef.current.x + camAccumRef.current.x * 0.25,
+          0.06,
+        );
+      } else {
+        camera.rotation.y = THREE.MathUtils.lerp(camera.rotation.y, camAccumRef.current.y, 0.08);
+        camera.rotation.x = THREE.MathUtils.lerp(camera.rotation.x, camAccumRef.current.x, 0.08);
+      }
 
       const curPhase = phaseRef.current;
 
@@ -255,20 +393,24 @@ export default function ARJSExperience({
           const isAligned = alignedPortalsRef.current.includes(idx);
           p.faceMat.uniforms.uAligned.value = THREE.MathUtils.lerp(
             p.faceMat.uniforms.uAligned.value, isAligned ? 1 : 0, 0.05);
-          p.faceMat.uniforms.uIntensity.value = isAligned ? 1.6 : 1.0;
+          p.faceMat.uniforms.uIntensity.value = isAligned ? 2.5 : 1.0;
 
-          // Wobble when not aligned
-          if (!isAligned) {
-            p.group.position.x = p.basePos[0] + Math.sin(t * 1.2 + idx * 2.1) * 0.08;
-            p.group.position.y = p.basePos[1] + Math.cos(t * 0.9 + idx * 1.7) * 0.05;
-          }
+          // Wobble + tilt when not aligned, smooth settle when aligned
+          const targetX = isAligned ? p.basePos[0]
+            : p.basePos[0] + Math.sin(t * 1.2 + idx * 2.1) * 0.12;
+          const targetY = isAligned ? p.basePos[1]
+            : p.basePos[1] + Math.cos(t * 0.9 + idx * 1.7) * 0.08;
+          p.group.position.x = THREE.MathUtils.lerp(p.group.position.x, targetX, 0.06);
+          p.group.position.y = THREE.MathUtils.lerp(p.group.position.y, targetY, 0.06);
+          const targetZ = isAligned ? 0 : Math.sin(t * 0.8 + idx * 3.1) * 0.06;
+          p.group.rotation.z = THREE.MathUtils.lerp(p.group.rotation.z, targetZ, 0.08);
 
           // Project to NDC to detect alignment
           const worldPos = new THREE.Vector3().setFromMatrixPosition(p.group.matrixWorld);
           const ndc = worldPos.clone().project(camera);
           const dist = Math.sqrt(ndc.x * ndc.x + ndc.y * ndc.y);
           const inView = ndc.z < 1 && ndc.z > 0;
-          const centering = inView && dist < THRESHOLDS.ALIGN_RADIUS * 3;
+          const centering = inView && dist < THRESHOLDS.ALIGN_RADIUS * 4;
 
           if (!isAligned) {
             if (centering) {
@@ -304,21 +446,38 @@ export default function ARJSExperience({
           }
           orb.group.visible = true;
 
-          // Drift animation
-          orb.group.position.x = orb.basePos[0] + Math.sin(t * 0.5 + orb.id) * 0.15;
-          orb.group.position.y = orb.basePos[1] + Math.cos(t * 0.7 + orb.id) * 0.1;
-          orb.group.position.z = orb.basePos[2];
-          orb.group.rotation.y += 0.01;
+          const seed = orb.id * 1.7;
+          orb.group.position.x = orb.basePos[0]
+            + Math.sin(t * 0.8 + seed) * 0.35
+            + Math.cos(t * 0.5 + seed * 2.3) * 0.15;
+          orb.group.position.y = orb.basePos[1]
+            + Math.cos(t * 0.6 + seed) * 0.25
+            + Math.sin(t * 1.1 + seed * 0.7) * 0.1;
+          orb.group.position.z = orb.basePos[2]
+            + Math.sin(t * 0.4 + seed * 1.5) * 0.2;
+          orb.group.rotation.y += 0.02;
+          orb.group.rotation.x = Math.sin(t * 0.6 + seed) * 0.4;
+          orb.glowMesh.material.opacity = 0.18 + 0.1 * Math.sin(t * 2.5 + seed);
 
-          // Project to NDC
+          // Project to NDC and check if orb fits inside viewfinder rectangle
           const worldPos = new THREE.Vector3().setFromMatrixPosition(orb.group.matrixWorld);
           const ndc = worldPos.clone().project(camera);
-          const dist = Math.sqrt(ndc.x * ndc.x + ndc.y * ndc.y);
           const inView = ndc.z < 1 && ndc.z > 0;
 
-          if (inView && dist < THRESHOLDS.CAPTURE_RADIUS * 2 && dist < closestDist) {
-            closestDist = dist;
-            closestId = orb.id;
+          const vw = window.innerWidth, vh = window.innerHeight;
+          const vfPx = Math.max(80, Math.min(140, 0.28 * Math.min(vw, vh)));
+          const halfX = vfPx / vw;
+          const halfY = vfPx / vh;
+          const fitsInRect = inView
+            && Math.abs(ndc.x) < halfX
+            && Math.abs(ndc.y) < halfY;
+
+          if (fitsInRect) {
+            const dist = Math.abs(ndc.x) + Math.abs(ndc.y);
+            if (dist < closestDist) {
+              closestDist = dist;
+              closestId = orb.id;
+            }
           }
         });
 
@@ -374,41 +533,62 @@ export default function ARJSExperience({
       cancelAnimationFrame(rafRef.current);
       if (captureRef.current.rafId) cancelAnimationFrame(captureRef.current.rafId);
       window.removeEventListener('deviceorientation', onOrient);
-      window.removeEventListener('resize', onResize);
+      window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('touchend', onTouchEnd);
+      window.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
       if (stream) stream.getTracks().forEach((t) => t.stop());
       renderer.dispose();
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ── Build/clear portals when entering MULTIVERSE ──────────────────────────
+  // ── Build/clear portals (called on phase change AND orientation change) ────
   useEffect(() => {
     const scene = sceneRef.current;
     if (!scene) return;
 
-    // Clear old portals
-    portalsRef.current.forEach(({ group }) => scene.remove(group));
-    portalsRef.current = [];
+    // Register a rebuild function the resize handler can call directly
+    const rebuild = () => {
+      // Clear existing portals
+      portalsRef.current.forEach(({ group }) => scene.remove(group));
+      portalsRef.current = [];
 
-    if (phase !== PHASE.MULTIVERSE) return;
+      if (phaseRef.current !== PHASE.MULTIVERSE) return;
+
+      // Read live dimensions at call time (not stale closure)
+      const W = window.innerWidth, H = window.innerHeight;
+      const portrait = H > W;
+      const depth       = portrait ? 3.5 : 3.2;
+      const portalScale = portrait ? 1.0 : 1.1;
+      const angles      = [-28, 0, 28];
+      const yOffsets    = [1.2, 1.4, 1.2];
+
+      portalsRef.current = dimensions.map((dim, i) => {
+        const a = (angles[i] * Math.PI) / 180;
+        const { group, faceMat, backMat } = buildPortal(dim);
+        const basePos = [Math.sin(a) * depth, yOffsets[i], -Math.cos(a) * depth];
+        group.position.set(...basePos);
+        group.rotation.y = -a;
+        group.scale.setScalar(portalScale);
+        scene.add(group);
+        return { group, faceMat, backMat, basePos, index: i };
+      });
+    };
+
+    buildPortalsRef.current = rebuild;
+
+    // Run immediately for phase transitions
+    if (phase !== PHASE.MULTIVERSE) {
+      portalsRef.current.forEach(({ group }) => scene.remove(group));
+      portalsRef.current = [];
+      return;
+    }
 
     setShowDimensionSelect(false);
     alignTimersRef.current = {};
-
-    const isPortrait  = window.innerHeight > window.innerWidth;
-    const depth       = isPortrait ? 3.0 : 3.5;
-    const yaw         = isPortrait ? 38  : 32;
-    const portalScale = isPortrait ? 1.85 : 2.4;
-    const angles      = [-yaw, yaw, 0];
-
-    portalsRef.current = dimensions.map((dim, i) => {
-      const a = (angles[i] * Math.PI) / 180;
-      const { group, faceMat, backMat } = buildPortal(dim);
-      const basePos = [Math.sin(a) * depth, 1.2, -Math.cos(a) * depth];
-      group.position.set(...basePos);
-      group.scale.setScalar(portalScale);
-      scene.add(group);
-      return { group, faceMat, backMat, basePos, index: i };
-    });
+    rebuild();
   }, [phase]);
 
   // ── Build/clear orbs when entering DIMENSION ──────────────────────────────
@@ -428,19 +608,21 @@ export default function ARJSExperience({
     completionFiredRef.current = false;
     capturedLocalRef.current = new Set();
 
-    // Base position: in front of camera at center-ish
-    const basePos = [0, 1.2, -3.0];
-    const spread  = { x: 2.0, y: 1.2, z: 1.2 };
+    const depth = 3.5;
+    const count = currentDimension.orbCount;
+    const angleSpread = 50;
+    const yRange = [0.6, 2.2];
 
-    orbsRef.current = Array.from({ length: currentDimension.orbCount }, (_, i) => {
+    orbsRef.current = Array.from({ length: count }, (_, i) => {
       const color = currentDimension.colors[i % currentDimension.colors.length];
       const { group, coreMat, glowMesh } = buildOrb(color);
-      const bp = [
-        basePos[0] + (Math.random() - 0.5) * spread.x * 2,
-        basePos[1] + (Math.random() - 0.5) * spread.y * 2,
-        basePos[2] + (Math.random() - 0.5) * spread.z * 2,
-      ];
+      const angle = ((i / count) - 0.5) * angleSpread + (Math.random() - 0.5) * 12;
+      const a = (angle * Math.PI) / 180;
+      const d = depth + (Math.random() - 0.5) * 1.5;
+      const y = yRange[0] + Math.random() * (yRange[1] - yRange[0]);
+      const bp = [Math.sin(a) * d, y, -Math.cos(a) * d];
       group.position.set(...bp);
+      group.rotation.y = -a;
       scene.add(group);
       return { group, coreMat, glowMesh, id: i, color, basePos: bp };
     });
@@ -471,10 +653,16 @@ export default function ARJSExperience({
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 4 }}>
 
-      {/* Camera background */}
-      <video ref={videoRef} autoPlay playsInline muted
-        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%',
-          objectFit: 'cover', zIndex: 1 }} />
+      {/* Camera background — wrapped in a div to clip the native play overlay */}
+      <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', zIndex: 1 }}>
+        {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+        <video ref={videoRef} autoPlay playsInline muted controls={false}
+          disablePictureInPicture disableRemotePlayback
+          webkit-playsinline="true"
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%',
+            objectFit: 'cover', pointerEvents: 'none',
+            WebkitAppearance: 'none' }} />
+      </div>
 
       {/* Three.js overlay */}
       <canvas ref={canvasRef}
@@ -524,8 +712,8 @@ export default function ARJSExperience({
           <div style={{ position: 'absolute', top: '50%', left: '50%',
             transform: 'translate(-50%,-50%)' }}>
             <motion.div style={{
-              width: aligningIndex !== null ? '70px' : '55px',
-              height: aligningIndex !== null ? '70px' : '55px',
+              width: aligningIndex !== null ? 'clamp(50px, 18vmin, 80px)' : 'clamp(38px, 14vmin, 60px)',
+              height: aligningIndex !== null ? 'clamp(50px, 18vmin, 80px)' : 'clamp(38px, 14vmin, 60px)',
               border: `2px solid ${aligningIndex !== null ? '#00ff88' : 'rgba(255,255,255,0.35)'}`,
               borderRadius: '50%',
               transition: 'all 0.2s',
@@ -534,10 +722,9 @@ export default function ARJSExperience({
               animate={{ opacity: [0.4, 0.8, 0.4] }}
               transition={{ duration: 2, repeat: Infinity }}
             />
-            {/* Alignment fill arc */}
             {aligningIndex !== null && alignProg > 0 && (
-              <svg style={{ position: 'absolute', top: '-7px', left: '-7px' }}
-                width="84" height="84" viewBox="0 0 84 84">
+              <svg style={{ position: 'absolute', inset: '-10%', width: '120%', height: '120%' }}
+                viewBox="0 0 84 84">
                 <circle cx="42" cy="42" r="35" fill="none" stroke="#00ff88"
                   strokeWidth="3" strokeLinecap="round"
                   strokeDasharray={2 * Math.PI * 35}
@@ -549,7 +736,7 @@ export default function ARJSExperience({
             <div style={{
               position: 'absolute', top: '50%', left: '50%',
               transform: 'translate(-50%,-50%)',
-              width: '6px', height: '6px',
+              width: 'clamp(4px, 1.5vmin, 8px)', height: 'clamp(4px, 1.5vmin, 8px)',
               background: 'rgba(255,255,255,0.6)', borderRadius: '50%',
             }} />
           </div>
@@ -558,14 +745,16 @@ export default function ARJSExperience({
         {/* Orb viewfinder (DIMENSION) */}
         {phase === PHASE.DIMENSION && (
           <div style={{ position: 'absolute', top: '50%', left: '50%',
-            transform: 'translate(-50%,-50%)', width: '120px', height: '120px' }}>
+            transform: 'translate(-50%,-50%)',
+            width: 'clamp(80px, 28vmin, 140px)', height: 'clamp(80px, 28vmin, 140px)' }}>
             {[
               { top: 0, left: 0, borderTop: '2px solid rgba(255,255,255,0.4)', borderLeft: '2px solid rgba(255,255,255,0.4)' },
               { top: 0, right: 0, borderTop: '2px solid rgba(255,255,255,0.4)', borderRight: '2px solid rgba(255,255,255,0.4)' },
               { bottom: 0, left: 0, borderBottom: '2px solid rgba(255,255,255,0.4)', borderLeft: '2px solid rgba(255,255,255,0.4)' },
               { bottom: 0, right: 0, borderBottom: '2px solid rgba(255,255,255,0.4)', borderRight: '2px solid rgba(255,255,255,0.4)' },
             ].map((s, i) => (
-              <div key={i} style={{ position: 'absolute', width: '20px', height: '20px', ...s }} />
+              <div key={i} style={{ position: 'absolute',
+                width: 'clamp(14px, 5vmin, 24px)', height: 'clamp(14px, 5vmin, 24px)', ...s }} />
             ))}
           </div>
         )}
@@ -585,9 +774,11 @@ export default function ARJSExperience({
               initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -20 }}
             >
-              <div style={{ width: 12, height: 12, borderRadius: '50%',
-                background: nextOrb, boxShadow: `0 0 6px ${nextOrb}` }} />
-              <span style={{ fontSize: '0.85rem', fontWeight: 600, color: '#fff' }}>
+              <div style={{ width: 'clamp(8px, 3vmin, 14px)', height: 'clamp(8px, 3vmin, 14px)',
+                borderRadius: '50%', background: nextOrb, boxShadow: `0 0 6px ${nextOrb}`,
+                flexShrink: 0 }} />
+              <span style={{ fontSize: 'clamp(0.7rem, 2.2vmin, 0.9rem)', fontWeight: 600,
+                color: '#fff', whiteSpace: 'nowrap' }}>
                 Capture <span style={{ color: nextOrb }}>{nextOrbName}</span> Energy
               </span>
             </motion.div>
@@ -595,17 +786,20 @@ export default function ARJSExperience({
         </AnimatePresence>
 
         {/* Bottom bar */}
-        <div style={{ position: 'absolute', bottom: '2rem', left: '1.25rem', right: '1.25rem' }}>
+        <div style={{ position: 'absolute', bottom: 'clamp(1rem, 5vmin, 2.5rem)',
+          left: 'clamp(0.75rem, 3vmin, 1.5rem)', right: 'clamp(0.75rem, 3vmin, 1.5rem)' }}>
           {/* Orb dots (DIMENSION) */}
           {phase === PHASE.DIMENSION && currentDimension && (
-            <div style={{ display: 'flex', justifyContent: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'center',
+              gap: 'clamp(0.3rem, 1.2vmin, 0.6rem)', marginBottom: '0.75rem' }}>
               {Array.from({ length: currentDimension.orbCount }).map((_, i) => {
                 const captured = capturedOrbs.includes(i);
                 const col = currentDimension.colors[i % currentDimension.colors.length];
                 return (
                   <motion.div key={i}
                     style={{
-                      width: 12, height: 12, borderRadius: '50%',
+                      width: 'clamp(8px, 3vmin, 14px)', height: 'clamp(8px, 3vmin, 14px)',
+                      borderRadius: '50%',
                       background: captured ? col : 'rgba(255,255,255,0.15)',
                       border: `1px solid ${captured ? col : 'rgba(255,255,255,0.2)'}`,
                       boxShadow: captured ? `0 0 8px ${col}80` : 'none',
@@ -676,17 +870,19 @@ export default function ARJSExperience({
               position: 'fixed', inset: 0, zIndex: 25,
               display: 'flex', flexDirection: 'column',
               alignItems: 'center', justifyContent: 'center',
-              background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(6px)', padding: '1.5rem',
+              background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(6px)',
+              padding: 'clamp(1rem, 4vmin, 2rem)',
             }}
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
           >
-            <motion.div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#fff',
-              marginBottom: '0.4rem', textAlign: 'center' }}
+            <motion.div style={{ fontSize: 'clamp(1rem, 3.5vmin, 1.3rem)', fontWeight: 700,
+              color: '#fff', marginBottom: '0.4rem', textAlign: 'center' }}
               initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.2 }}>
               Portals Aligned
             </motion.div>
-            <motion.div style={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.6)',
-              marginBottom: '2rem', textAlign: 'center' }}
+            <motion.div style={{ fontSize: 'clamp(0.72rem, 2.2vmin, 0.9rem)',
+              color: 'rgba(255,255,255,0.6)', marginBottom: 'clamp(1rem, 4vmin, 2rem)',
+              textAlign: 'center' }}
               initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.3 }}>
               Choose a dimension to enter
             </motion.div>
@@ -694,29 +890,33 @@ export default function ARJSExperience({
               <motion.button key={dim.id}
                 onClick={() => handleSelectDimension(i)}
                 style={{
-                  display: 'flex', alignItems: 'center', gap: '1rem',
-                  width: '100%', maxWidth: '320px', padding: '1rem 1.25rem',
-                  marginBottom: '0.75rem', background: 'rgba(0,0,0,0.7)',
-                  border: `1px solid ${dim.portalGlow}40`, borderRadius: '16px',
+                  display: 'flex', alignItems: 'center', gap: 'clamp(0.5rem, 2.5vmin, 1rem)',
+                  width: '100%', maxWidth: 'min(320px, 85vw)',
+                  padding: 'clamp(0.6rem, 2.5vmin, 1rem) clamp(0.8rem, 3vmin, 1.25rem)',
+                  marginBottom: 'clamp(0.4rem, 2vmin, 0.75rem)', background: 'rgba(0,0,0,0.7)',
+                  border: `1px solid ${dim.portalGlow}40`, borderRadius: 'clamp(10px, 4vmin, 16px)',
                   cursor: 'pointer', textAlign: 'left', color: '#fff', pointerEvents: 'auto',
                 }}
                 initial={{ x: -30, opacity: 0 }} animate={{ x: 0, opacity: 1 }}
                 transition={{ delay: 0.4 + i * 0.15 }} whileTap={{ scale: 0.97 }}>
-                <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+                <div style={{ display: 'flex', gap: 'clamp(2px, 1vmin, 4px)', flexShrink: 0 }}>
                   {dim.colors.map((c, ci) => (
-                    <div key={ci} style={{ width: 10, height: 10, borderRadius: '50%',
+                    <div key={ci} style={{ width: 'clamp(7px, 2.5vmin, 12px)',
+                      height: 'clamp(7px, 2.5vmin, 12px)', borderRadius: '50%',
                       background: c, boxShadow: `0 0 6px ${c}80` }} />
                   ))}
                 </div>
                 <div>
-                  <div style={{ fontSize: '0.95rem', fontWeight: 600 }}>{dim.name}</div>
-                  <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.5)' }}>{dim.subtitle}</div>
+                  <div style={{ fontSize: 'clamp(0.8rem, 2.5vmin, 1rem)', fontWeight: 600 }}>{dim.name}</div>
+                  <div style={{ fontSize: 'clamp(0.65rem, 2vmin, 0.78rem)',
+                    color: 'rgba(255,255,255,0.5)' }}>{dim.subtitle}</div>
                 </div>
               </motion.button>
             ))}
           </motion.div>
         )}
       </AnimatePresence>
+
     </div>
   );
 }
