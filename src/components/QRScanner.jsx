@@ -31,6 +31,7 @@ export default function QRScanner({ onScanned }) {
   const [detected, setDetected] = useState(false);
   const [error, setError] = useState(null);
   const [invalidScanned, setInvalidScanned] = useState(null);
+  const [needsTap, setNeedsTap] = useState(true);
 
   // Full stop — cancels RAF AND releases the camera stream (used on unmount / retry)
   const stopScan = useCallback(() => {
@@ -86,12 +87,6 @@ export default function QRScanner({ onScanned }) {
     setInvalidScanned(null);
     setError(null);
     setIsInitializing(true);
-
-    // Request motion permission early (iOS 13+ requires user gesture)
-    if (typeof DeviceOrientationEvent !== 'undefined' &&
-        typeof DeviceOrientationEvent.requestPermission === 'function') {
-      try { await DeviceOrientationEvent.requestPermission(); } catch { /* ignore */ }
-    }
 
     let stream;
     try {
@@ -159,29 +154,66 @@ export default function QRScanner({ onScanned }) {
     });
   }, [scanFrame, stopScan, stopRaf, onScanned]);
 
-  useEffect(() => {
-    const run = () => startScanner().catch((err) => {
+  const handleLaunch = useCallback(async () => {
+    setNeedsTap(false);
+    if (typeof DeviceOrientationEvent !== 'undefined' &&
+        typeof DeviceOrientationEvent.requestPermission === 'function') {
+      try { await DeviceOrientationEvent.requestPermission(); } catch { /* ignore */ }
+    }
+    startScanner().catch((err) => {
       setError(`Camera error: ${err?.message || err?.name || 'Unknown error'}`);
     });
-    const timer = setTimeout(run, 0);
-    return () => {
-      clearTimeout(timer);
-      stopScan();
-    };
+  }, [startScanner]);
+
+  useEffect(() => {
+    return () => { stopScan(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const bracketColor = detected ? '#00ff88' : invalidScanned ? '#ff4b4b' : '#7b68ee';
 
+  if (needsTap) {
+    return (
+      <div style={{ position: 'fixed', inset: 0, background: '#000', zIndex: 10,
+        display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+        gap: '1.5rem', padding: '2rem' }}>
+        <motion.div style={{ fontSize: 'clamp(0.6rem, 2vmin, 0.75rem)', letterSpacing: '0.3em',
+          textTransform: 'uppercase', color: '#7b68ee', fontWeight: 600 }}
+          animate={{ opacity: [0.5, 1, 0.5] }} transition={{ duration: 2, repeat: Infinity }}>
+          M&amp;M&apos;s Multiverse
+        </motion.div>
+        <div style={{ fontSize: 'clamp(1.1rem, 4vmin, 1.4rem)', fontWeight: 700, color: '#fff',
+          textAlign: 'center' }}>
+          Ready to Enter the Portal?
+        </div>
+        <div style={{ fontSize: 'clamp(0.75rem, 2.5vmin, 0.9rem)', color: 'rgba(255,255,255,0.5)',
+          textAlign: 'center', maxWidth: '280px' }}>
+          Tap below to open camera and scan the M&amp;M&apos;s QR code
+        </div>
+        <motion.button onClick={handleLaunch}
+          style={{ marginTop: '0.5rem', padding: '0.9rem 2.5rem', fontSize: 'clamp(0.9rem, 3vmin, 1.05rem)',
+            fontWeight: 700, color: '#fff', background: 'rgba(123,104,238,0.3)',
+            border: '1px solid rgba(123,104,238,0.6)', borderRadius: '30px', cursor: 'pointer' }}
+          whileTap={{ scale: 0.95 }}
+          whileHover={{ background: 'rgba(123,104,238,0.45)' }}>
+          Start Scanning
+        </motion.button>
+      </div>
+    );
+  }
+
   return (
     <div style={{ position: 'fixed', inset: 0, background: '#000', zIndex: 10, overflow: 'hidden' }}>
 
-      {/* Hidden video + canvas — jsQR reads from the canvas */}
+      {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
       <video
         ref={videoRef}
         autoPlay
         muted
         playsInline
-        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', zIndex: 1 }}
+        controls={false}
+        disablePictureInPicture
+        disableRemotePlayback
+        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', zIndex: 1, pointerEvents: 'none' }}
       />
       <canvas ref={canvasRef} style={{ display: 'none' }} />
 

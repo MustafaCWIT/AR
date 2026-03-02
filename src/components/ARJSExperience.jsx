@@ -452,15 +452,25 @@ export default function ARJSExperience({
           orb.group.rotation.x = Math.sin(t * 0.4 + orb.id) * 0.3;
           orb.glowMesh.material.opacity = 0.15 + 0.08 * Math.sin(t * 2.0 + orb.id);
 
-          // Project to NDC
+          // Project to NDC and check if orb fits inside viewfinder rectangle
           const worldPos = new THREE.Vector3().setFromMatrixPosition(orb.group.matrixWorld);
           const ndc = worldPos.clone().project(camera);
-          const dist = Math.sqrt(ndc.x * ndc.x + ndc.y * ndc.y);
           const inView = ndc.z < 1 && ndc.z > 0;
 
-          if (inView && dist < THRESHOLDS.CAPTURE_RADIUS * 3 && dist < closestDist) {
-            closestDist = dist;
-            closestId = orb.id;
+          const vw = window.innerWidth, vh = window.innerHeight;
+          const vfPx = Math.max(80, Math.min(140, 0.28 * Math.min(vw, vh)));
+          const halfX = vfPx / vw;
+          const halfY = vfPx / vh;
+          const fitsInRect = inView
+            && Math.abs(ndc.x) < halfX
+            && Math.abs(ndc.y) < halfY;
+
+          if (fitsInRect) {
+            const dist = Math.abs(ndc.x) + Math.abs(ndc.y);
+            if (dist < closestDist) {
+              closestDist = dist;
+              closestId = orb.id;
+            }
           }
         });
 
@@ -634,9 +644,11 @@ export default function ARJSExperience({
     <div style={{ position: 'fixed', inset: 0, zIndex: 4 }}>
 
       {/* Camera background */}
-      <video ref={videoRef} autoPlay playsInline muted
+      {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+      <video ref={videoRef} autoPlay playsInline muted controls={false}
+        disablePictureInPicture disableRemotePlayback
         style={{ position: 'absolute', inset: 0, width: '100%', height: '100%',
-          objectFit: 'cover', zIndex: 1 }} />
+          objectFit: 'cover', zIndex: 1, pointerEvents: 'none' }} />
 
       {/* Three.js overlay */}
       <canvas ref={canvasRef}
