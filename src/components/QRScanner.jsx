@@ -27,6 +27,7 @@ export default function QRScanner({ onScanned }) {
   const detectedRef = useRef(false);
 
   const [isScanning, setIsScanning] = useState(false);
+  const [isInitializing, setIsInitializing] = useState(true);
   const [detected, setDetected] = useState(false);
   const [error, setError] = useState(null);
   const [invalidScanned, setInvalidScanned] = useState(null);
@@ -84,18 +85,22 @@ export default function QRScanner({ onScanned }) {
     setDetected(false);
     setInvalidScanned(null);
     setError(null);
+    setIsInitializing(true);
 
     let stream;
     try {
+      // Low resolution is intentional — jsQR decodes fine at 640×480, and smaller
+      // constraints mean faster camera negotiation on mobile (saves ~1-2 seconds).
       stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: { ideal: 'environment' },
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
+          width: { ideal: 640 },
+          height: { ideal: 480 },
         },
         audio: false,
       });
     } catch (err) {
+      setIsInitializing(false);
       if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
         setError('Camera permission denied. Tap the lock/camera icon in your browser address bar to allow access, then reload.');
       } else if (err.name === 'NotFoundError') {
@@ -114,9 +119,15 @@ export default function QRScanner({ onScanned }) {
     const video = videoRef.current;
     if (!video) { stream.getTracks().forEach((t) => t.stop()); return; }
     video.srcObject = stream;
-    video.setAttribute('playsinline', true);
-    await video.play();
+    // autoPlay + muted + playsInline covers iOS/Android autoplay policies.
+    // Still call play() explicitly for browsers that need it, but don't crash if it rejects.
+    try {
+      await video.play();
+    } catch {
+      // Most browsers will autoplay because of the attribute; a rejection here is non-fatal.
+    }
 
+    setIsInitializing(false);
     setIsScanning(true);
 
     scanFrame((decodedText) => {
@@ -143,7 +154,10 @@ export default function QRScanner({ onScanned }) {
   }, [scanFrame, stopScan, stopRaf, onScanned]);
 
   useEffect(() => {
-    const timer = setTimeout(startScanner, 100);
+    const run = () => startScanner().catch((err) => {
+      setError(`Camera error: ${err?.message || err?.name || 'Unknown error'}`);
+    });
+    const timer = setTimeout(run, 0);
     return () => {
       clearTimeout(timer);
       stopScan();
@@ -158,6 +172,7 @@ export default function QRScanner({ onScanned }) {
       {/* Hidden video + canvas — jsQR reads from the canvas */}
       <video
         ref={videoRef}
+        autoPlay
         muted
         playsInline
         style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', zIndex: 1 }}
@@ -300,6 +315,30 @@ export default function QRScanner({ onScanned }) {
                 Point your camera at the M&amp;M&apos;s QR code to unlock hidden dimensions
               </div>
 
+              {/* Camera initializing spinner */}
+              {isInitializing && !error && (
+                <motion.div
+                  style={{
+                    display: 'inline-flex', alignItems: 'center', gap: '0.5rem',
+                    marginTop: '1rem', padding: '0.4rem 1rem',
+                    background: 'rgba(255,255,255,0.06)', borderRadius: '20px',
+                    border: '1px solid rgba(255,255,255,0.12)',
+                    fontSize: '0.75rem', color: 'rgba(255,255,255,0.45)',
+                  }}
+                  animate={{ opacity: [0.4, 0.8, 0.4] }}
+                  transition={{ duration: 1.2, repeat: Infinity }}
+                >
+                  {/* Spinning dots */}
+                  <svg width="14" height="14" viewBox="0 0 14 14">
+                    <motion.circle cx="7" cy="7" r="5" fill="none" stroke="rgba(255,255,255,0.4)"
+                      strokeWidth="1.5" strokeDasharray="20" strokeLinecap="round"
+                      animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
+                      style={{ transformOrigin: '7px 7px' }} />
+                  </svg>
+                  Starting camera...
+                </motion.div>
+              )}
+
               {isScanning && (
                 <motion.div
                   style={{
@@ -323,29 +362,6 @@ export default function QRScanner({ onScanned }) {
                 </div>
               )}
 
-              {/* Dev skip button */}
-              <motion.button
-                onClick={() => {
-                  const liveStream = streamRef.current;
-                  stopRaf();
-                  streamRef.current = null;
-                  detectedRef.current = true;
-                  setDetected(true);
-                  setTimeout(() => onScanned('MM-MULTIVERSE-2026', liveStream), 800);
-                }}
-                style={{
-                  display: 'block', margin: '2rem auto 0', padding: '0.5rem 1.2rem',
-                  fontSize: '0.7rem', color: 'rgba(255,255,255,0.3)',
-                  background: 'transparent', border: '1px solid rgba(255,255,255,0.1)',
-                  borderRadius: '20px', cursor: 'pointer', pointerEvents: 'auto',
-                }}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 3 }}
-                whileTap={{ scale: 0.95 }}
-              >
-                Skip — Enter without QR
-              </motion.button>
             </motion.div>
           )}
 
