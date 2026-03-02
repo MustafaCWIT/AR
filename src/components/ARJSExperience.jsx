@@ -271,7 +271,7 @@ export default function ARJSExperience({
         // Normalise wrap-around  (e.g. 350° → 10° = +20°, not -340°)
         if (d > 180) d -= 360;
         if (d < -180) d += 360;
-        gyroTargetRef.current.y = -d * DEG * 0.55;
+        gyroTargetRef.current.y = -d * DEG * 0.75;
       }
 
       // Vertical pitch: phone upright ≈ beta 90°, tilt up = more, tilt down = less
@@ -369,12 +369,12 @@ export default function ARJSExperience({
         camera.rotation.y = THREE.MathUtils.lerp(
           camera.rotation.y,
           gyroTargetRef.current.y + camAccumRef.current.y * 0.25,
-          0.045,
+          0.06,
         );
         camera.rotation.x = THREE.MathUtils.lerp(
           camera.rotation.x,
           gyroTargetRef.current.x + camAccumRef.current.x * 0.25,
-          0.045,
+          0.06,
         );
       } else {
         camera.rotation.y = THREE.MathUtils.lerp(camera.rotation.y, camAccumRef.current.y, 0.08);
@@ -545,7 +545,7 @@ export default function ARJSExperience({
       const portrait = H > W;
       const depth       = portrait ? 3.5 : 3.2;
       const portalScale = portrait ? 1.0 : 1.1;
-      const angles      = [-35, 0, 35];
+      const angles      = [-30, 0, 30];
       const yOffsets    = [1.2, 1.4, 1.2];
 
       portalsRef.current = dimensions.map((dim, i) => {
