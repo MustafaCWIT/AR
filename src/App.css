@@ -29,7 +29,7 @@
   position: absolute !important;
   inset: 0 !important;
   overflow: hidden !important;
-  background: #000 !important;
+  background: transparent !important;
 }
 
 #qr-reader video {
@@ -39,41 +39,20 @@
   min-height: 100% !important;
   object-fit: cover !important;
   position: absolute !important;
-  top: 50% !important;
-  left: 50% !important;
-  transform: translate(-50%, -50%) !important;
+  top: 0 !important;
+  left: 0 !important;
 }
 
-/* Force all wrapper divs inside the reader to fill the space */
-#qr-reader > div {
+/* Keep the internal scanning canvas functional but invisible to the user */
+#qr-reader canvas {
   position: absolute !important;
-  inset: 0 !important;
-  width: 100% !important;
-  height: 100% !important;
+  top: 0 !important;
+  left: 0 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
 }
 
-#qr-reader__scan_region {
-  position: absolute !important;
-  inset: 0 !important;
-  width: 100% !important;
-  height: 100% !important;
-  min-height: 100% !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-}
-
-#qr-reader__scan_region video {
-  width: 100vw !important;
-  height: 100vh !important;
-  object-fit: cover !important;
-  position: absolute !important;
-  top: 50% !important;
-  left: 50% !important;
-  transform: translate(-50%, -50%) !important;
-}
-
-/* Hide library's default UI elements */
+/* Hide library's default UI chrome */
 #qr-reader__header_message,
 #qr-reader__dashboard,
 #qr-reader__dashboard_section,
@@ -91,10 +70,5 @@
 }
 
 #qr-reader #qr-shaded-region {
-  display: none !important;
-}
-
-/* Hide library's default canvas overlay */
-#qr-reader canvas {
   display: none !important;
 }
