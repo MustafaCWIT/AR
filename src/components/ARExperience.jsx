@@ -14,6 +14,21 @@ const xrStore = createXRStore({
   depthSensing: true,
 });
 
+// ─── Camera controller — rotates the Three.js camera with phone orientation ───
+function CameraController({ orientationRef }) {
+  const { camera } = useThree();
+
+  useFrame(() => {
+    const { x, y } = orientationRef.current;
+    camera.rotation.order = 'YXZ';
+    // Smooth lerp so the camera glides rather than snaps
+    camera.rotation.y = THREE.MathUtils.lerp(camera.rotation.y, -x * Math.PI * 0.5, 0.06);
+    camera.rotation.x = THREE.MathUtils.lerp(camera.rotation.x, -y * Math.PI * 0.25, 0.06);
+  });
+
+  return null;
+}
+
 // ─── Alignment checker for portals (runs inside Canvas) ───
 function AlignmentTracker({ alignedPortals, onAlignPortal, portalPositions }) {
   const { camera } = useThree();
@@ -89,11 +104,13 @@ function OrbCaptureTracker({ orbs, capturedOrbs, onOrbTargeted, onOrbUntargeted 
 }
 
 // ─── Multiverse 3D content (portals in AR space) ───
-function MultiverseContent({ alignedPortals, onAlignPortal, portalPositions }) {
+function MultiverseContent({ alignedPortals, onAlignPortal, portalPositions, orientationRef }) {
   return (
     <>
-      <ambientLight intensity={0.8} />
-      <pointLight position={[0, 2, 0]} intensity={1.5} />
+      <ambientLight intensity={1.0} />
+      <pointLight position={[0, 3, -2]} intensity={2} />
+
+      <CameraController orientationRef={orientationRef} />
 
       {dimensions.map((dim, index) => {
         const isLocked = alignedPortals.includes(index);
@@ -103,7 +120,7 @@ function MultiverseContent({ alignedPortals, onAlignPortal, portalPositions }) {
               dimension={dim}
               isAligned={false}
               isLocked={isLocked}
-              scale={0.8}
+              scale={2.5}
             />
           </group>
         );
@@ -195,11 +212,18 @@ export default function ARExperience({
   currentDimensionIndex,
   alignedPortals,
   capturedOrbs,
+  orientation,
   onAlignPortal,
   onEnterDimension,
   onCaptureOrb,
   onCompleteDimension,
 }) {
+  // Keep latest orientation in a ref so useFrame can read it without re-renders
+  const orientationRef = useRef({ x: 0, y: 0 });
+  useEffect(() => {
+    orientationRef.current = orientation;
+  }, [orientation]);
+
   const [arSupported, setArSupported] = useState(false);
   const [arActive, setArActive] = useState(false);
   const [targetedOrb, setTargetedOrb] = useState(null);
@@ -218,12 +242,12 @@ export default function ARExperience({
     }
   }, []);
 
-  // Portal positions in AR world-space (meters from origin)
-  // Placed 2-3m ahead, spread across the aisle at eye level
+  // Portal positions — spread wide so each fills a good chunk of the screen.
+  // scale=2.5 means ~1.2m radius; at 3-4m depth that covers ~40-50% of fov=70 view.
   const portalPositions = useMemo(() => [
-    [-1.0, 1.2, -2.5],   // Left — Candy Volcano
-    [1.0, 1.0, -3.0],    // Right — Space Chocolate
-    [0.0, 1.5, -2.0],    // Center top — Rainbow Factory
+    [-2.5, 1.2, -3.5],   // Left  — Candy Volcano
+    [ 2.5, 1.2, -4.0],   // Right — Space Chocolate
+    [ 0.0, 1.2, -5.5],   // Center (farthest, so it peeks between the two) — Rainbow Factory
   ], []);
 
   // Generate orb positions for current dimension
@@ -350,19 +374,23 @@ export default function ARExperience({
                 alignedPortals={alignedPortals}
                 onAlignPortal={onAlignPortal}
                 portalPositions={portalPositions}
+                orientationRef={orientationRef}
               />
             )}
 
             {phase === PHASE.DIMENSION && currentDimension && (
-              <DimensionContent
-                dimension={currentDimension}
-                capturedOrbs={capturedOrbs}
-                onOrbTargeted={handleOrbTargeted}
-                onOrbUntargeted={handleOrbUntargeted}
-                targetedOrb={targetedOrb}
-                captureProgress={captureProgress}
-                orbsData={orbsData}
-              />
+              <>
+                <CameraController orientationRef={orientationRef} />
+                <DimensionContent
+                  dimension={currentDimension}
+                  capturedOrbs={capturedOrbs}
+                  onOrbTargeted={handleOrbTargeted}
+                  onOrbUntargeted={handleOrbUntargeted}
+                  targetedOrb={targetedOrb}
+                  captureProgress={captureProgress}
+                  orbsData={orbsData}
+                />
+              </>
             )}
           </XR>
         </Canvas>

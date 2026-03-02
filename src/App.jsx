@@ -30,7 +30,7 @@ function App() {
     restart,
   } = useGameState();
 
-  const { requestPermission } = useDeviceOrientation();
+  const { requestPermission, orientation } = useDeviceOrientation();
   const { stream, startCamera } = useCamera();
 
   // Skip intro — go straight to the AR experience after QR scan
@@ -73,6 +73,7 @@ function App() {
           currentDimensionIndex={currentDimensionIndex}
           alignedPortals={alignedPortals}
           capturedOrbs={capturedOrbs}
+          orientation={orientation}
           onAlignPortal={alignPortal}
           onEnterDimension={enterDimension}
           onCaptureOrb={captureOrb}
