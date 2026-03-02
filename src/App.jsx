@@ -6,6 +6,7 @@ import useCamera from './hooks/useCamera';
 import QRScanner from './components/QRScanner';
 import CameraBackground from './components/CameraBackground';
 import ARExperience from './components/ARExperience';
+import ARJSExperience from './components/ARJSExperience';
 import DimensionTransition from './components/DimensionTransition';
 import HUD from './components/HUD';
 import ScoreScreen from './components/ScoreScreen';
@@ -31,13 +32,19 @@ function App() {
   } = useGameState();
 
   const { requestPermission, orientation } = useDeviceOrientation();
-  const { stream, startCamera } = useCamera();
+  const { stream, acceptStream, startCamera } = useCamera();
 
-  // Skip intro — go straight to the AR experience after QR scan
-  const handleQrScanned = useCallback(async () => {
-    await Promise.all([requestPermission(), startCamera()]);
+  // QR scanner passes its live stream so the AR background reuses it
+  // immediately — no camera close/reopen gap on the device.
+  const handleQrScanned = useCallback(async (_, liveStream) => {
+    await requestPermission();
+    if (liveStream) {
+      acceptStream(liveStream);
+    } else {
+      await startCamera();
+    }
     startGame();
-  }, [requestPermission, startCamera, startGame]);
+  }, [requestPermission, acceptStream, startCamera, startGame]);
 
   // Next target for HUD
   const nextTarget = useMemo(() => {
@@ -62,11 +69,14 @@ function App() {
         {phase === PHASE.QR_SCAN && <QRScanner onScanned={handleQrScanned} />}
       </AnimatePresence>
 
-      {/* Camera fallback background (shown when WebXR AR is not active) */}
-      {isARPhase && <CameraBackground stream={stream} />}
+      {/* AR.js true marker-based AR — portals anchor to physical markers */}
+      {isARPhase && <ARJSExperience />}
 
-      {/* AR Experience — single Canvas with WebXR, handles both multiverse + dimension */}
-      {isARPhase && (
+      {/* Camera fallback background (shown when AR.js hasn't started yet) */}
+      {isARPhase && !window.THREEx && <CameraBackground stream={stream} />}
+
+      {/* Fake-AR overlay experience (fallback if AR.js unavailable) */}
+      {isARPhase && !window.THREEx && (
         <ARExperience
           phase={phase}
           currentDimension={currentDimension}
@@ -79,7 +89,7 @@ function App() {
           onCaptureOrb={captureOrb}
           onCompleteDimension={completeDimension}
         />
-      )}
+      )}  
 
       {/* Dimension transition */}
       <AnimatePresence>

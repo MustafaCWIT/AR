@@ -104,7 +104,38 @@ function OrbCaptureTracker({ orbs, capturedOrbs, onOrbTargeted, onOrbUntargeted 
 }
 
 // ─── Multiverse 3D content (portals in AR space) ───
-function MultiverseContent({ alignedPortals, onAlignPortal, portalPositions, orientationRef }) {
+function MultiverseContent({ alignedPortals, onAlignPortal, orientationRef }) {
+  const { viewport } = useThree();
+
+  // Vertical FOV stays constant; only horizontal FOV narrows on portrait.
+  // We place portals at fixed angles around the camera so each one looks
+  // correct when the user rotates toward it — no more clipping on narrow screens.
+  const isPortrait = viewport.aspect < 1;
+
+  // Depth determines apparent size: portal local radius ≈ 0.5,
+  // scale × 0.5 = world-space ring radius.
+  // Target: ring fills ~45% of screen HEIGHT → radius / (depth × tan(35°)) ≈ 0.45
+  //   → radius ≈ depth × 0.7 × 0.45 ≈ depth × 0.315
+  // At depth=3: scale = (3 × 0.315) / 0.5 = 1.9 (portrait) / 2.4 (landscape)
+  const depth       = isPortrait ? 3.0  : 3.5;
+  const portalScale = isPortrait ? 1.85 : 2.4;
+  const yaw         = isPortrait ? 38   : 32;   // degrees left/right to side portals
+
+  // Angular placement: portals are at fixed yaw angles around the camera.
+  // Each one is centered in the view when the phone is pointed at it.
+  const positions = useMemo(() => {
+    const toRad = (deg) => (deg * Math.PI) / 180;
+    const pos = (angleDeg) => {
+      const a = toRad(angleDeg);
+      return [Math.sin(a) * depth, 1.2, -Math.cos(a) * depth];
+    };
+    return [
+      pos(-yaw),   // Left  — Candy Volcano
+      pos( yaw),   // Right — Space Chocolate
+      pos(  0),    // Center — Rainbow Factory (straight ahead)
+    ];
+  }, [depth, yaw]);
+
   return (
     <>
       <ambientLight intensity={1.0} />
@@ -115,12 +146,12 @@ function MultiverseContent({ alignedPortals, onAlignPortal, portalPositions, ori
       {dimensions.map((dim, index) => {
         const isLocked = alignedPortals.includes(index);
         return (
-          <group key={dim.id} position={portalPositions[index]}>
+          <group key={dim.id} position={positions[index]}>
             <Portal
               dimension={dim}
               isAligned={false}
               isLocked={isLocked}
-              scale={2.5}
+              scale={portalScale}
             />
           </group>
         );
@@ -129,7 +160,7 @@ function MultiverseContent({ alignedPortals, onAlignPortal, portalPositions, ori
       <AlignmentTracker
         alignedPortals={alignedPortals}
         onAlignPortal={onAlignPortal}
-        portalPositions={portalPositions}
+        portalPositions={positions}
       />
     </>
   );
@@ -242,12 +273,12 @@ export default function ARExperience({
     }
   }, []);
 
-  // Portal positions — spread wide so each fills a good chunk of the screen.
-  // scale=2.5 means ~1.2m radius; at 3-4m depth that covers ~40-50% of fov=70 view.
+  // Base portal positions used for orb placement (portal visual positions
+  // are computed responsively inside MultiverseContent using useThree)
   const portalPositions = useMemo(() => [
-    [-2.5, 1.2, -3.5],   // Left  — Candy Volcano
-    [ 2.5, 1.2, -4.0],   // Right — Space Chocolate
-    [ 0.0, 1.2, -5.5],   // Center (farthest, so it peeks between the two) — Rainbow Factory
+    [-1.1, 1.2, -3.0],
+    [ 1.1, 1.2, -3.5],
+    [ 0.0, 1.2, -5.2],
   ], []);
 
   // Generate orb positions for current dimension
@@ -373,7 +404,6 @@ export default function ARExperience({
               <MultiverseContent
                 alignedPortals={alignedPortals}
                 onAlignPortal={onAlignPortal}
-                portalPositions={portalPositions}
                 orientationRef={orientationRef}
               />
             )}

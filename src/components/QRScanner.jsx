@@ -31,6 +31,7 @@ export default function QRScanner({ onScanned }) {
   const [error, setError] = useState(null);
   const [invalidScanned, setInvalidScanned] = useState(null);
 
+  // Full stop — cancels RAF AND releases the camera stream (used on unmount / retry)
   const stopScan = useCallback(() => {
     if (rafRef.current) {
       cancelAnimationFrame(rafRef.current);
@@ -39,6 +40,16 @@ export default function QRScanner({ onScanned }) {
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
+    }
+    setIsScanning(false);
+  }, []);
+
+  // Soft stop — cancels RAF only, keeps the stream alive so it can be
+  // handed off to the AR background without closing + reopening the camera
+  const stopRaf = useCallback(() => {
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
     }
     setIsScanning(false);
   }, []);
@@ -113,17 +124,23 @@ export default function QRScanner({ onScanned }) {
       if (detectedRef.current) return;
       detectedRef.current = true;
 
-      stopScan();
-
       if (!isValidCode(decodedText)) {
+        // Invalid — full stop and show error
+        stopScan();
         setInvalidScanned(decodedText);
         return;
       }
 
+      // Valid — stop only the RAF loop, keep the stream alive
+      // so the AR background can reuse it without reopening the camera
+      const liveStream = streamRef.current;
+      stopRaf();
+      streamRef.current = null; // prevent stopScan (cleanup) from killing it
+
       setDetected(true);
-      setTimeout(() => onScanned(decodedText), 800);
+      setTimeout(() => onScanned(decodedText, liveStream), 800);
     });
-  }, [scanFrame, stopScan, onScanned]);
+  }, [scanFrame, stopScan, stopRaf, onScanned]);
 
   useEffect(() => {
     const timer = setTimeout(startScanner, 100);
@@ -309,10 +326,12 @@ export default function QRScanner({ onScanned }) {
               {/* Dev skip button */}
               <motion.button
                 onClick={() => {
-                  stopScan();
+                  const liveStream = streamRef.current;
+                  stopRaf();
+                  streamRef.current = null;
                   detectedRef.current = true;
                   setDetected(true);
-                  setTimeout(() => onScanned('MM-MULTIVERSE-2026'), 800);
+                  setTimeout(() => onScanned('MM-MULTIVERSE-2026', liveStream), 800);
                 }}
                 style={{
                   display: 'block', margin: '2rem auto 0', padding: '0.5rem 1.2rem',

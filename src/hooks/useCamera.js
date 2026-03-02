@@ -6,11 +6,19 @@ export default function useCamera() {
   const [isActive, setIsActive] = useState(false);
   const videoRef = useRef(null);
 
+  // Accept an already-open stream (e.g. reused from QR scanner)
+  // so we never close + reopen the camera between phases.
+  const acceptStream = useCallback((mediaStream) => {
+    setStream(mediaStream);
+    setIsActive(true);
+    setError(null);
+  }, []);
+
   const startCamera = useCallback(async () => {
     try {
       const mediaStream = await navigator.mediaDevices.getUserMedia({
         video: {
-          facingMode: 'environment', // rear camera
+          facingMode: 'environment',
           width: { ideal: 1280 },
           height: { ideal: 720 },
         },
@@ -43,5 +51,5 @@ export default function useCamera() {
     }
   }, [stream]);
 
-  return { stream, isActive, error, startCamera, stopCamera, attachToVideo };
+  return { stream, isActive, error, startCamera, acceptStream, stopCamera, attachToVideo };
 }
