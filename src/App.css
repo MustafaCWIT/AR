@@ -1,0 +1,100 @@
+.app {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #000;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: #fff;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+
+/* Ensure canvas fills viewport */
+.app canvas {
+  display: block;
+}
+
+/* Remove default button styles */
+.app button {
+  font-family: inherit;
+}
+
+/* html5-qrcode overrides — make camera fullscreen */
+#qr-reader {
+  border: none !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  position: absolute !important;
+  inset: 0 !important;
+  overflow: hidden !important;
+  background: #000 !important;
+}
+
+#qr-reader video {
+  width: 100vw !important;
+  height: 100vh !important;
+  min-width: 100% !important;
+  min-height: 100% !important;
+  object-fit: cover !important;
+  position: absolute !important;
+  top: 50% !important;
+  left: 50% !important;
+  transform: translate(-50%, -50%) !important;
+}
+
+/* Force all wrapper divs inside the reader to fill the space */
+#qr-reader > div {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+#qr-reader__scan_region {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+#qr-reader__scan_region video {
+  width: 100vw !important;
+  height: 100vh !important;
+  object-fit: cover !important;
+  position: absolute !important;
+  top: 50% !important;
+  left: 50% !important;
+  transform: translate(-50%, -50%) !important;
+}
+
+/* Hide library's default UI elements */
+#qr-reader__header_message,
+#qr-reader__dashboard,
+#qr-reader__dashboard_section,
+#qr-reader__dashboard_section_csr,
+#qr-reader__dashboard_section_swaplink,
+#qr-reader__status_span,
+#qr-reader img[alt="Info icon"],
+#qr-reader__camera_selection,
+#qr-reader__filescan_input {
+  display: none !important;
+}
+
+#qr-reader__scan_region > img {
+  display: none !important;
+}
+
+#qr-reader #qr-shaded-region {
+  display: none !important;
+}
+
+/* Hide library's default canvas overlay */
+#qr-reader canvas {
+  display: none !important;
+}
