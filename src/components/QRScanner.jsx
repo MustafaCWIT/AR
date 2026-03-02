@@ -87,6 +87,12 @@ export default function QRScanner({ onScanned }) {
     setError(null);
     setIsInitializing(true);
 
+    // Request motion permission early (iOS 13+ requires user gesture)
+    if (typeof DeviceOrientationEvent !== 'undefined' &&
+        typeof DeviceOrientationEvent.requestPermission === 'function') {
+      try { await DeviceOrientationEvent.requestPermission(); } catch { /* ignore */ }
+    }
+
     let stream;
     try {
       // Low resolution is intentional — jsQR decodes fine at 640×480, and smaller

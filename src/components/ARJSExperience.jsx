@@ -219,11 +219,6 @@ export default function ARJSExperience({
   const [showDimensionSelect, setShowDimensionSelect] = useState(false);
   const [aligningIndex, setAligningIndex]       = useState(null);
   const [alignProg, setAlignProg]               = useState(0);
-  // iOS needs a user-gesture tap to grant DeviceOrientationEvent permission
-  const [needsMotionPermission, setNeedsMotionPermission] = useState(
-    typeof DeviceOrientationEvent !== 'undefined' &&
-    typeof DeviceOrientationEvent.requestPermission === 'function',
-  );
 
   // ── Stable setup: renderer, camera, video, orientation, RAF ──────────────
   useEffect(() => {
@@ -896,45 +891,6 @@ export default function ARJSExperience({
         )}
       </AnimatePresence>
 
-      {/* iOS motion permission prompt — must be triggered from a direct user tap */}
-      <AnimatePresence>
-        {needsMotionPermission && (
-          <motion.div
-            style={{
-              position: 'fixed', inset: 0, zIndex: 40,
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(8px)',
-            }}
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-          >
-            <motion.button
-              onClick={async () => {
-                try {
-                  const result = await DeviceOrientationEvent.requestPermission();
-                  if (result === 'granted') {
-                    alphaBaseRef.current = null; // reset baseline after permission granted
-                  }
-                } catch {/* ignore */}
-                setNeedsMotionPermission(false);
-              }}
-              style={{
-                display: 'flex', flexDirection: 'column', alignItems: 'center',
-                gap: '0.75rem', padding: '1.5rem 2.5rem',
-                background: 'rgba(123,104,238,0.25)',
-                border: '1px solid rgba(123,104,238,0.6)', borderRadius: '20px',
-                cursor: 'pointer', color: '#fff', pointerEvents: 'auto',
-              }}
-              whileTap={{ scale: 0.95 }}
-            >
-              <span style={{ fontSize: '2rem' }}>📱</span>
-              <span style={{ fontSize: '1rem', fontWeight: 700 }}>Tap to Enable AR Rotation</span>
-              <span style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.6)', textAlign: 'center', maxWidth: '220px' }}>
-                Allows the app to track your phone movement for the AR experience
-              </span>
-            </motion.button>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   );
 }
