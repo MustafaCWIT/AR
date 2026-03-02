@@ -276,7 +276,7 @@ export default function ARJSExperience({
         // Normalise wrap-around  (e.g. 350° → 10° = +20°, not -340°)
         if (d > 180) d -= 360;
         if (d < -180) d += 360;
-        gyroTargetRef.current.y = -d * DEG; // negative: rotate camera opposite to phone turn
+        gyroTargetRef.current.y = -d * DEG * 0.55;
       }
 
       // Vertical pitch: phone upright ≈ beta 90°, tilt up = more, tilt down = less
@@ -373,17 +373,17 @@ export default function ARJSExperience({
       if (gyroActiveRef.current) {
         camera.rotation.y = THREE.MathUtils.lerp(
           camera.rotation.y,
-          gyroTargetRef.current.y + camAccumRef.current.y * 0.25, // touch = small trim
-          0.10,
+          gyroTargetRef.current.y + camAccumRef.current.y * 0.25,
+          0.045,
         );
         camera.rotation.x = THREE.MathUtils.lerp(
           camera.rotation.x,
           gyroTargetRef.current.x + camAccumRef.current.x * 0.25,
-          0.10,
+          0.045,
         );
       } else {
-        camera.rotation.y = THREE.MathUtils.lerp(camera.rotation.y, camAccumRef.current.y, 0.12);
-        camera.rotation.x = THREE.MathUtils.lerp(camera.rotation.x, camAccumRef.current.x, 0.12);
+        camera.rotation.y = THREE.MathUtils.lerp(camera.rotation.y, camAccumRef.current.y, 0.08);
+        camera.rotation.x = THREE.MathUtils.lerp(camera.rotation.x, camAccumRef.current.x, 0.08);
       }
 
       const curPhase = phaseRef.current;
