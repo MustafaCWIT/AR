@@ -151,7 +151,11 @@ export default function ARJSExperience({
 
   // RAF + detection refs
   const rafRef               = useRef(null);
-  const orientRef            = useRef({ x: 0, y: 0 });
+  const gyroTargetRef        = useRef({ x: 0, y: 0 }); // camera target from device orientation
+  const gyroActiveRef        = useRef(false);           // true once first orientation event fires
+  const alphaBaseRef         = useRef(null);            // baseline alpha for relative yaw
+  const touchDragRef         = useRef({ active: false, startX: 0, startY: 0, camY: 0, camX: 0 });
+  const camAccumRef          = useRef({ x: -0.25, y: 0 }); // touch-drag accumulated offset
   const alignTimersRef       = useRef({});
   const captureRef           = useRef({ id: null, start: null, rafId: null });
   const completionFiredRef   = useRef(false);
@@ -182,6 +186,11 @@ export default function ARJSExperience({
   const [showDimensionSelect, setShowDimensionSelect] = useState(false);
   const [aligningIndex, setAligningIndex]       = useState(null);
   const [alignProg, setAlignProg]               = useState(0);
+  // iOS needs a user-gesture tap to grant DeviceOrientationEvent permission
+  const [needsMotionPermission, setNeedsMotionPermission] = useState(
+    typeof DeviceOrientationEvent !== 'undefined' &&
+    typeof DeviceOrientationEvent.requestPermission === 'function',
+  );
 
   // ── Stable setup: renderer, camera, video, orientation, RAF ──────────────
   useEffect(() => {
@@ -210,28 +219,100 @@ export default function ARJSExperience({
     pLight.position.set(0, 3, -2);
     scene.add(pLight);
 
-    const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.01, 100);
+    // FOV is vertical in Three.js. Portrait (9:16) gives a narrow ~43° horizontal FOV at 70°
+    // vertical — portals at ±38° would be mostly off-screen. Use wider vertical FOV for portrait.
+    const getVerticalFov = () => window.innerHeight > window.innerWidth ? 90 : 72;
+    const camera = new THREE.PerspectiveCamera(getVerticalFov(), window.innerWidth / window.innerHeight, 0.01, 100);
     camera.position.set(0, 1.5, 0);
     scene.add(camera);
     cameraRef.current = camera;
 
-    // Device orientation
+    // ── Device orientation (gyroscope) ────────────────────────────────────
+    // alpha = compass yaw (0-360°) — changes as user ROTATES phone left/right in aisle
+    // beta  = pitch (-180 to 180°) — ~90° when phone is held upright in portrait
+    // gamma = roll  (-90 to 90°)   — tilt, not useful for look-around
+    const DEG = Math.PI / 180;
     const onOrient = (e) => {
-      if (e.gamma === null) return;
-      orientRef.current = {
-        x: Math.max(-1, Math.min(1, (e.gamma || 0) / 45)),
-        y: Math.max(-1, Math.min(1, ((e.beta || 0) - 45) / 45)),
-      };
+      if (e.alpha === null && e.beta === null) return;
+      gyroActiveRef.current = true;
+
+      // Horizontal yaw: track delta from baseline alpha
+      if (e.alpha !== null) {
+        if (alphaBaseRef.current === null) alphaBaseRef.current = e.alpha;
+        let d = e.alpha - alphaBaseRef.current;
+        // Normalise wrap-around  (e.g. 350° → 10° = +20°, not -340°)
+        if (d > 180) d -= 360;
+        if (d < -180) d += 360;
+        gyroTargetRef.current.y = -d * DEG; // negative: rotate camera opposite to phone turn
+      }
+
+      // Vertical pitch: phone upright ≈ beta 90°, tilt up = more, tilt down = less
+      if (e.beta !== null) {
+        const pitch = ((e.beta || 0) - 90) * DEG * 0.5;
+        gyroTargetRef.current.x = Math.max(-0.5, Math.min(0.3, pitch));
+      }
     };
     window.addEventListener('deviceorientation', onOrient);
 
-    // Resize
+    // ── Touch drag (primary camera control — works on all platforms) ───────
+    const DRAG_SENSITIVITY_H = 2.8; // horizontal radians per screen-width drag
+    const DRAG_SENSITIVITY_V = 1.2;
+    const VERT_MIN = -0.55, VERT_MAX = 0.15; // clamp vertical look
+
+    const onTouchStart = (e) => {
+      const t = e.touches[0];
+      touchDragRef.current = {
+        active: true,
+        startX: t.clientX,
+        startY: t.clientY,
+        camY: camAccumRef.current.y,
+        camX: camAccumRef.current.x,
+      };
+    };
+    const onTouchMove = (e) => {
+      if (!touchDragRef.current.active || e.touches.length === 0) return;
+      const t = e.touches[0];
+      const dx = (t.clientX - touchDragRef.current.startX) / window.innerWidth;
+      const dy = (t.clientY - touchDragRef.current.startY) / window.innerHeight;
+      camAccumRef.current.y = touchDragRef.current.camY - dx * DRAG_SENSITIVITY_H;
+      camAccumRef.current.x = Math.max(VERT_MIN, Math.min(VERT_MAX,
+        touchDragRef.current.camX + dy * DRAG_SENSITIVITY_V));
+    };
+    const onTouchEnd = () => { touchDragRef.current.active = false; };
+
+    // Mouse drag fallback for desktop testing
+    const mouseRef = { active: false, startX: 0, startY: 0, camY: 0, camX: 0 };
+    const onMouseDown = (e) => {
+      mouseRef.active = true;
+      mouseRef.startX = e.clientX; mouseRef.startY = e.clientY;
+      mouseRef.camY = camAccumRef.current.y; mouseRef.camX = camAccumRef.current.x;
+    };
+    const onMouseMove = (e) => {
+      if (!mouseRef.active) return;
+      const dx = (e.clientX - mouseRef.startX) / window.innerWidth;
+      const dy = (e.clientY - mouseRef.startY) / window.innerHeight;
+      camAccumRef.current.y = mouseRef.camY - dx * DRAG_SENSITIVITY_H;
+      camAccumRef.current.x = Math.max(VERT_MIN, Math.min(VERT_MAX,
+        mouseRef.camX + dy * DRAG_SENSITIVITY_V));
+    };
+    const onMouseUp = () => { mouseRef.active = false; };
+
+    window.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchmove', onTouchMove, { passive: true });
+    window.addEventListener('touchend', onTouchEnd);
+    window.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+
+    // Resize / orientation change → update camera + renderer
     const onResize = () => {
+      camera.fov    = getVerticalFov();
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
     };
     window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
 
     // RAF loop
     const startTime = Date.now();
@@ -239,10 +320,25 @@ export default function ARJSExperience({
       rafRef.current = requestAnimationFrame(animate);
       const t = (Date.now() - startTime) * 0.001;
 
-      // Rotate camera with gyro
+      // Camera rotation:
+      //   Gyro available  → phone heading is primary; touch adds a persistent trim offset
+      //   No gyro         → touch drag is the only control
       camera.rotation.order = 'YXZ';
-      camera.rotation.y = THREE.MathUtils.lerp(camera.rotation.y, -orientRef.current.x * Math.PI * 0.5, 0.06);
-      camera.rotation.x = THREE.MathUtils.lerp(camera.rotation.x, -orientRef.current.y * Math.PI * 0.25, 0.06);
+      if (gyroActiveRef.current) {
+        camera.rotation.y = THREE.MathUtils.lerp(
+          camera.rotation.y,
+          gyroTargetRef.current.y + camAccumRef.current.y * 0.25, // touch = small trim
+          0.10,
+        );
+        camera.rotation.x = THREE.MathUtils.lerp(
+          camera.rotation.x,
+          gyroTargetRef.current.x + camAccumRef.current.x * 0.25,
+          0.10,
+        );
+      } else {
+        camera.rotation.y = THREE.MathUtils.lerp(camera.rotation.y, camAccumRef.current.y, 0.12);
+        camera.rotation.x = THREE.MathUtils.lerp(camera.rotation.x, camAccumRef.current.x, 0.12);
+      }
 
       const curPhase = phaseRef.current;
 
@@ -375,6 +471,13 @@ export default function ARJSExperience({
       if (captureRef.current.rafId) cancelAnimationFrame(captureRef.current.rafId);
       window.removeEventListener('deviceorientation', onOrient);
       window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+      window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('touchend', onTouchEnd);
+      window.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
       if (stream) stream.getTracks().forEach((t) => t.stop());
       renderer.dispose();
     };
@@ -395,9 +498,12 @@ export default function ARJSExperience({
     alignTimersRef.current = {};
 
     const isPortrait  = window.innerHeight > window.innerWidth;
-    const depth       = isPortrait ? 3.0 : 3.5;
-    const yaw         = isPortrait ? 38  : 32;
-    const portalScale = isPortrait ? 1.85 : 2.4;
+    // Portrait: vertical FOV 90° → horizontal FOV ≈ 56° at 9:16.  Keep portals at ±22° so
+    // all three fit comfortably and user still needs to deliberately centre each one.
+    // Landscape: vertical FOV 72° → horizontal FOV ≈ 100° at 16:9.  Spread further.
+    const depth       = isPortrait ? 2.8 : 3.2;
+    const yaw         = isPortrait ? 22  : 30;
+    const portalScale = isPortrait ? 1.6 : 2.0;
     const angles      = [-yaw, yaw, 0];
 
     portalsRef.current = dimensions.map((dim, i) => {
@@ -714,6 +820,46 @@ export default function ARJSExperience({
                 </div>
               </motion.button>
             ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* iOS motion permission prompt — must be triggered from a direct user tap */}
+      <AnimatePresence>
+        {needsMotionPermission && (
+          <motion.div
+            style={{
+              position: 'fixed', inset: 0, zIndex: 40,
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(8px)',
+            }}
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+          >
+            <motion.button
+              onClick={async () => {
+                try {
+                  const result = await DeviceOrientationEvent.requestPermission();
+                  if (result === 'granted') {
+                    alphaBaseRef.current = null; // reset baseline after permission granted
+                  }
+                } catch {/* ignore */}
+                setNeedsMotionPermission(false);
+              }}
+              style={{
+                display: 'flex', flexDirection: 'column', alignItems: 'center',
+                gap: '0.75rem', padding: '1.5rem 2.5rem',
+                background: 'rgba(123,104,238,0.25)',
+                border: '1px solid rgba(123,104,238,0.6)', borderRadius: '20px',
+                cursor: 'pointer', color: '#fff', pointerEvents: 'auto',
+              }}
+              whileTap={{ scale: 0.95 }}
+            >
+              <span style={{ fontSize: '2rem' }}>📱</span>
+              <span style={{ fontSize: '1rem', fontWeight: 700 }}>Tap to Enable AR Rotation</span>
+              <span style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.6)', textAlign: 'center', maxWidth: '220px' }}>
+                Allows the app to track your phone movement for the AR experience
+              </span>
+            </motion.button>
           </motion.div>
         )}
       </AnimatePresence>
