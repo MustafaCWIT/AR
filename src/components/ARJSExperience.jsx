@@ -261,20 +261,16 @@ export default function ARJSExperience({
     // gamma = roll  (-90 to 90°)   — tilt, not useful for look-around
     const DEG = Math.PI / 180;
     const onOrient = (e) => {
-      if (e.alpha === null && e.beta === null) return;
+      if (e.alpha === null && e.beta === null && e.gamma === null) return;
       gyroActiveRef.current = true;
 
-      // Horizontal yaw: track delta from baseline alpha
-      if (e.alpha !== null) {
-        if (alphaBaseRef.current === null) alphaBaseRef.current = e.alpha;
-        let d = e.alpha - alphaBaseRef.current;
-        // Normalise wrap-around  (e.g. 350° → 10° = +20°, not -340°)
-        if (d > 180) d -= 360;
-        if (d < -180) d += 360;
-        gyroTargetRef.current.y = -d * DEG * 0.75;
+      // Horizontal: gamma = left/right tilt (-90° to 90°)
+      // Tilting phone left → gamma negative → camera looks left
+      if (e.gamma !== null) {
+        gyroTargetRef.current.y = -(e.gamma || 0) * DEG;
       }
 
-      // Vertical pitch: phone upright ≈ beta 90°, tilt up = more, tilt down = less
+      // Vertical: beta = front/back tilt, ~90° when held upright
       if (e.beta !== null) {
         const pitch = ((e.beta || 0) - 90) * DEG * 0.5;
         gyroTargetRef.current.x = Math.max(-0.5, Math.min(0.3, pitch));
@@ -555,7 +551,7 @@ export default function ARJSExperience({
       const portrait = H > W;
       const depth       = portrait ? 3.5 : 3.2;
       const portalScale = portrait ? 1.0 : 1.1;
-      const angles      = [-30, 0, 30];
+      const angles      = [-22, 0, 22];
       const yOffsets    = [1.2, 1.4, 1.2];
 
       portalsRef.current = dimensions.map((dim, i) => {
