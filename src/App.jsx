@@ -5,7 +5,6 @@ import useDeviceOrientation from './hooks/useDeviceOrientation';
 import QRScanner from './components/QRScanner';
 import ARJSExperience from './components/ARJSExperience';
 import DimensionTransition from './components/DimensionTransition';
-import HUD from './components/HUD';
 import ScoreScreen from './components/ScoreScreen';
 import { PHASE } from './utils/constants';
 import './App.css';
@@ -46,8 +45,22 @@ function App() {
         {phase === PHASE.QR_SCAN && <QRScanner onScanned={handleQrScanned} />}
       </AnimatePresence>
 
-      {/* AR.js — true marker-based AR, handles its own camera */}
-      {isARPhase && <ARJSExperience />}
+      {/* AR experience — manages its own camera, HUD, and full game loop */}
+      {isARPhase && (
+        <ARJSExperience
+          phase={phase}
+          score={score}
+          currentDimension={currentDimension}
+          currentDimensionIndex={currentDimensionIndex}
+          totalDimensions={totalDimensions}
+          alignedPortals={alignedPortals}
+          capturedOrbs={capturedOrbs}
+          onAlignPortal={alignPortal}
+          onEnterDimension={enterDimension}
+          onCaptureOrb={captureOrb}
+          onCompleteDimension={completeDimension}
+        />
+      )}
 
       {/* Dimension transition overlay */}
       <AnimatePresence>
@@ -55,21 +68,6 @@ function App() {
           <DimensionTransition dimension={currentDimension} />
         )}
       </AnimatePresence>
-
-      {/* HUD overlay */}
-      {isARPhase && (
-        <HUD
-          score={score}
-          phase={phase}
-          currentDimension={currentDimension}
-          currentDimensionIndex={currentDimensionIndex}
-          totalDimensions={totalDimensions}
-          capturedOrbs={capturedOrbs}
-          alignedPortals={alignedPortals}
-          targetColor={null}
-          targetColorName={null}
-        />
-      )}
 
       {/* Final score screen */}
       <AnimatePresence>

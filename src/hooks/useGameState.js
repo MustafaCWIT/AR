@@ -58,6 +58,7 @@ export default function useGameState() {
     if (nextIndex < totalDimensions) {
       setCurrentDimensionIndex(nextIndex);
       setCapturedOrbs([]);
+      setAlignedPortals([]); // reset so user must re-align for next dimension
       setPhase(PHASE.MULTIVERSE);
     } else {
       setPhase(PHASE.COMPLETE);
