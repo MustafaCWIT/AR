@@ -225,13 +225,18 @@ export default function ARJSExperience({
     const video  = videoRef.current;
     const canvas = canvasRef.current;
 
-    // Camera feed
     let stream = null;
     navigator.mediaDevices.getUserMedia({
       video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
       audio: false,
-    }).then((s) => { stream = s; video.srcObject = s; video.play().catch(() => {}); })
-      .catch((e) => console.warn('Camera:', e));
+    }).then((s) => {
+      stream = s;
+      video.srcObject = s;
+      video.setAttribute('playsinline', '');
+      video.muted = true;
+      const tryPlay = () => video.play().catch(() => setTimeout(tryPlay, 100));
+      tryPlay();
+    }).catch((e) => console.warn('Camera:', e));
 
     // Three.js
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -648,12 +653,16 @@ export default function ARJSExperience({
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 4 }}>
 
-      {/* Camera background */}
-      {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
-      <video ref={videoRef} autoPlay playsInline muted controls={false}
-        disablePictureInPicture disableRemotePlayback
-        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%',
-          objectFit: 'cover', zIndex: 1, pointerEvents: 'none' }} />
+      {/* Camera background — wrapped in a div to clip the native play overlay */}
+      <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', zIndex: 1 }}>
+        {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+        <video ref={videoRef} autoPlay playsInline muted controls={false}
+          disablePictureInPicture disableRemotePlayback
+          webkit-playsinline="true"
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%',
+            objectFit: 'cover', pointerEvents: 'none',
+            WebkitAppearance: 'none' }} />
+      </div>
 
       {/* Three.js overlay */}
       <canvas ref={canvasRef}
