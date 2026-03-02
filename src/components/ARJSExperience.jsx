@@ -441,12 +441,18 @@ export default function ARJSExperience({
           }
           orb.group.visible = true;
 
-          orb.group.position.x = orb.basePos[0] + Math.sin(t * 0.5 + orb.id) * 0.18;
-          orb.group.position.y = orb.basePos[1] + Math.cos(t * 0.7 + orb.id) * 0.12;
-          orb.group.position.z = orb.basePos[2] + Math.sin(t * 0.3 + orb.id * 1.5) * 0.08;
-          orb.group.rotation.y += 0.015;
-          orb.group.rotation.x = Math.sin(t * 0.4 + orb.id) * 0.3;
-          orb.glowMesh.material.opacity = 0.15 + 0.08 * Math.sin(t * 2.0 + orb.id);
+          const seed = orb.id * 1.7;
+          orb.group.position.x = orb.basePos[0]
+            + Math.sin(t * 0.8 + seed) * 0.35
+            + Math.cos(t * 0.5 + seed * 2.3) * 0.15;
+          orb.group.position.y = orb.basePos[1]
+            + Math.cos(t * 0.6 + seed) * 0.25
+            + Math.sin(t * 1.1 + seed * 0.7) * 0.1;
+          orb.group.position.z = orb.basePos[2]
+            + Math.sin(t * 0.4 + seed * 1.5) * 0.2;
+          orb.group.rotation.y += 0.02;
+          orb.group.rotation.x = Math.sin(t * 0.6 + seed) * 0.4;
+          orb.glowMesh.material.opacity = 0.18 + 0.1 * Math.sin(t * 2.5 + seed);
 
           // Project to NDC and check if orb fits inside viewfinder rectangle
           const worldPos = new THREE.Vector3().setFromMatrixPosition(orb.group.matrixWorld);
@@ -551,7 +557,7 @@ export default function ARJSExperience({
       const portrait = H > W;
       const depth       = portrait ? 3.5 : 3.2;
       const portalScale = portrait ? 1.0 : 1.1;
-      const angles      = [-22, 0, 22];
+      const angles      = [-28, 0, 28];
       const yOffsets    = [1.2, 1.4, 1.2];
 
       portalsRef.current = dimensions.map((dim, i) => {
@@ -597,18 +603,21 @@ export default function ARJSExperience({
     completionFiredRef.current = false;
     capturedLocalRef.current = new Set();
 
-    const basePos = [0, 1.3, -2.5];
-    const spread  = { x: 2.5, y: 1.5, z: 1.0 };
+    const depth = 3.5;
+    const count = currentDimension.orbCount;
+    const angleSpread = 50;
+    const yRange = [0.6, 2.2];
 
-    orbsRef.current = Array.from({ length: currentDimension.orbCount }, (_, i) => {
+    orbsRef.current = Array.from({ length: count }, (_, i) => {
       const color = currentDimension.colors[i % currentDimension.colors.length];
       const { group, coreMat, glowMesh } = buildOrb(color);
-      const bp = [
-        basePos[0] + (Math.random() - 0.5) * spread.x * 2,
-        basePos[1] + (Math.random() - 0.5) * spread.y * 2,
-        basePos[2] + (Math.random() - 0.5) * spread.z * 2,
-      ];
+      const angle = ((i / count) - 0.5) * angleSpread + (Math.random() - 0.5) * 12;
+      const a = (angle * Math.PI) / 180;
+      const d = depth + (Math.random() - 0.5) * 1.5;
+      const y = yRange[0] + Math.random() * (yRange[1] - yRange[0]);
+      const bp = [Math.sin(a) * d, y, -Math.cos(a) * d];
       group.position.set(...bp);
+      group.rotation.y = -a;
       scene.add(group);
       return { group, coreMat, glowMesh, id: i, color, basePos: bp };
     });
