@@ -4,7 +4,6 @@ import useGameState from './hooks/useGameState';
 import useDeviceOrientation from './hooks/useDeviceOrientation';
 import useCamera from './hooks/useCamera';
 import QRScanner from './components/QRScanner';
-import IntroScreen from './components/IntroScreen';
 import CameraBackground from './components/CameraBackground';
 import ARExperience from './components/ARExperience';
 import DimensionTransition from './components/DimensionTransition';
@@ -23,7 +22,6 @@ function App() {
     alignedPortals,
     capturedOrbs,
     dimensionScores,
-    onQrScanned,
     startGame,
     alignPortal,
     enterDimension,
@@ -35,16 +33,11 @@ function App() {
   const { requestPermission } = useDeviceOrientation();
   const { stream, startCamera } = useCamera();
 
+  // Skip intro — go straight to the AR experience after QR scan
   const handleQrScanned = useCallback(async () => {
-    await requestPermission();
-    onQrScanned();
-  }, [requestPermission, onQrScanned]);
-
-  const handleStart = useCallback(async () => {
-    // Start camera for non-AR fallback background
-    await startCamera();
+    await Promise.all([requestPermission(), startCamera()]);
     startGame();
-  }, [startCamera, startGame]);
+  }, [requestPermission, startCamera, startGame]);
 
   // Next target for HUD
   const nextTarget = useMemo(() => {
@@ -67,11 +60,6 @@ function App() {
       {/* QR Scanner — entry point */}
       <AnimatePresence>
         {phase === PHASE.QR_SCAN && <QRScanner onScanned={handleQrScanned} />}
-      </AnimatePresence>
-
-      {/* Portal reveal after scan */}
-      <AnimatePresence>
-        {phase === PHASE.INTRO && <IntroScreen onStart={handleStart} />}
       </AnimatePresence>
 
       {/* Camera fallback background (shown when WebXR AR is not active) */}
