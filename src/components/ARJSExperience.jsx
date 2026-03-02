@@ -550,7 +550,7 @@ export default function ARJSExperience({
       const portrait = H > W;
       const depth       = portrait ? 3.5 : 3.2;
       const portalScale = portrait ? 1.0 : 1.1;
-      const angles      = [-55, 0, 55];
+      const angles      = [-35, 0, 35];
       const yOffsets    = [1.2, 1.4, 1.2];
 
       portalsRef.current = dimensions.map((dim, i) => {
